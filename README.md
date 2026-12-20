@@ -411,7 +411,6 @@ GET    /api/v1/analytics/analytics/?period=
 
 # Health
 GET    /health/
-GET    /health/ready/
 ```
 
 ---

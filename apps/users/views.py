@@ -24,7 +24,7 @@ from .tokens import verify_verification_token, verify_password_reset_token
 from django.core.cache import cache
 from .tasks import send_verification_email, send_password_reset_email
 from .google_client import exchange_code_for_tokens, get_google_auth_url, get_user_info
-from drf_spectacular.utils import extend_schema, OpenApiResponse
+from drf_spectacular.utils import OpenApiParameter, extend_schema, OpenApiResponse
 
 User = get_user_model()
 auth_service = AuthService()
@@ -50,6 +50,15 @@ class RegisterView(APIView):
 
 
 @extend_schema(
+    parameters=[
+        OpenApiParameter(
+            name="token",
+            type=str,
+            location=OpenApiParameter.QUERY,
+            required=True,
+            description="Token from the verification email",
+        ),
+    ],
     tags=["Auth"],
     responses={200: OpenApiResponse(description="Email verified")},
     summary="Verify user email",
@@ -199,7 +208,7 @@ class LogoutView(APIView):
             token.blacklist()
         except Exception:
             return Response(
-                {"error": "Failed to blacklist token"},
+                {"error": "Token is invalid or already blacklisted."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)

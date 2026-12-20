@@ -2,13 +2,11 @@ openapi: 3.0.3
 info:
   title: Caleido API
   version: 1.0.0
-  description: Production-grade scheduling platform API — JWT + Google OAuth2 auth,
-    race-condition-safe bookings, Redis-cached availability, async reminders via Celery,
-    RFC 5545 iCal export.
+  description: Production-grade Appointment Booking and Scheduling API.
 paths:
   /api/v1/analytics/analytics/:
     get:
-      operationId: analytics_analytics_retrieve
+      operationId: v1_analytics_analytics_retrieve
       parameters:
       - in: query
         name: period
@@ -22,7 +20,7 @@ paths:
           default: all
         description: Aggregation window for the analytics query.
       tags:
-      - analytics
+      - Analytics
       security:
       - jwtAuth: []
       responses:
@@ -36,9 +34,9 @@ paths:
           description: Invalid period value
   /api/v1/auth/google/:
     get:
-      operationId: auth_google_retrieve
+      operationId: v1_auth_google_retrieve
       tags:
-      - auth
+      - Auth
       security:
       - jwtAuth: []
       - {}
@@ -47,9 +45,9 @@ paths:
           description: Access to Google's OAuth consent screen
   /api/v1/auth/google/callback/:
     get:
-      operationId: auth_google_callback_retrieve
+      operationId: v1_auth_google_callback_retrieve
       tags:
-      - auth
+      - Auth
       security:
       - jwtAuth: []
       - {}
@@ -58,20 +56,20 @@ paths:
           description: JWT pair on success
   /api/v1/auth/login/:
     post:
-      operationId: auth_login_create
+      operationId: v1_auth_login_create
       tags:
-      - auth
+      - Auth
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LoginRequest'
+              $ref: '#/components/schemas/Login'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/LoginRequest'
+              $ref: '#/components/schemas/Login'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/LoginRequest'
+              $ref: '#/components/schemas/Login'
         required: true
       security:
       - jwtAuth: []
@@ -85,9 +83,9 @@ paths:
           description: ''
   /api/v1/auth/logout/:
     post:
-      operationId: auth_logout_create
+      operationId: v1_auth_logout_create
       tags:
-      - auth
+      - Auth
       requestBody:
         content:
           application/json:
@@ -103,9 +101,9 @@ paths:
           description: No response body
   /api/v1/auth/logout-all/:
     post:
-      operationId: auth_logout_all_create
+      operationId: v1_auth_logout_all_create
       tags:
-      - auth
+      - Auth
       security:
       - jwtAuth: []
       responses:
@@ -113,20 +111,20 @@ paths:
           description: No response body
   /api/v1/auth/password-reset/:
     post:
-      operationId: auth_password_reset_create
+      operationId: v1_auth_password_reset_create
       tags:
-      - auth
+      - Auth
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PasswordResetRequestRequest'
+              $ref: '#/components/schemas/PasswordResetRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PasswordResetRequestRequest'
+              $ref: '#/components/schemas/PasswordResetRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PasswordResetRequestRequest'
+              $ref: '#/components/schemas/PasswordResetRequest'
         required: true
       security:
       - jwtAuth: []
@@ -140,20 +138,20 @@ paths:
           description: ''
   /api/v1/auth/password-reset/confirm/:
     post:
-      operationId: auth_password_reset_confirm_create
+      operationId: v1_auth_password_reset_confirm_create
       tags:
-      - auth
+      - Auth
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+              $ref: '#/components/schemas/PasswordResetConfirm'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+              $ref: '#/components/schemas/PasswordResetConfirm'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+              $ref: '#/components/schemas/PasswordResetConfirm'
         required: true
       security:
       - jwtAuth: []
@@ -167,20 +165,20 @@ paths:
           description: ''
   /api/v1/auth/register/:
     post:
-      operationId: auth_register_create
+      operationId: v1_auth_register_create
       tags:
-      - auth
+      - Auth
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RegisterRequest'
+              $ref: '#/components/schemas/Register'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/RegisterRequest'
+              $ref: '#/components/schemas/Register'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/RegisterRequest'
+              $ref: '#/components/schemas/Register'
         required: true
       security:
       - jwtAuth: []
@@ -194,9 +192,9 @@ paths:
           description: ''
   /api/v1/auth/token/refresh/:
     post:
-      operationId: auth_token_refresh_create
+      operationId: v1_auth_token_refresh_create
       tags:
-      - auth
+      - Auth
       requestBody:
         content:
           application/json:
@@ -213,9 +211,9 @@ paths:
           description: New access/refresh pair
   /api/v1/auth/verify-email/:
     get:
-      operationId: auth_verify_email_retrieve
+      operationId: v1_auth_verify_email_retrieve
       tags:
-      - auth
+      - Auth
       security:
       - jwtAuth: []
       - {}
@@ -224,20 +222,20 @@ paths:
           description: Email verified
   /api/v1/auth/verify-email/resend/:
     post:
-      operationId: auth_verify_email_resend_create
+      operationId: v1_auth_verify_email_resend_create
       tags:
-      - auth
+      - Auth
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ResendVerificationRequest'
+              $ref: '#/components/schemas/ResendVerification'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/ResendVerificationRequest'
+              $ref: '#/components/schemas/ResendVerification'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/ResendVerificationRequest'
+              $ref: '#/components/schemas/ResendVerification'
         required: true
       security:
       - jwtAuth: []
@@ -251,7 +249,7 @@ paths:
           description: ''
   /api/v1/bookings/:
     get:
-      operationId: bookings_list
+      operationId: v1_bookings_list
       parameters:
       - name: cursor
         required: false
@@ -291,7 +289,7 @@ paths:
         schema:
           type: string
       tags:
-      - bookings
+      - Bookings
       security:
       - jwtAuth: []
       responses:
@@ -302,20 +300,20 @@ paths:
                 $ref: '#/components/schemas/PaginatedBookingList'
           description: ''
     post:
-      operationId: bookings_create
+      operationId: v1_bookings_create
       tags:
-      - bookings
+      - Bookings
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateBookingRequest'
+              $ref: '#/components/schemas/CreateBooking'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/CreateBookingRequest'
+              $ref: '#/components/schemas/CreateBooking'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/CreateBookingRequest'
+              $ref: '#/components/schemas/CreateBooking'
         required: true
       security:
       - jwtAuth: []
@@ -329,7 +327,7 @@ paths:
           description: ''
   /api/v1/bookings/{booking_id}/ical/:
     get:
-      operationId: bookings_ical_retrieve
+      operationId: v1_bookings_ical_retrieve
       description: Exports a single booking as a downloadable .ics calendar file.
       parameters:
       - in: path
@@ -339,7 +337,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - bookings
+      - Bookings
       security:
       - jwtAuth: []
       responses:
@@ -356,7 +354,7 @@ paths:
           description: Booking not found.
   /api/v1/bookings/{id}/:
     get:
-      operationId: bookings_retrieve
+      operationId: v1_bookings_retrieve
       parameters:
       - in: path
         name: id
@@ -366,7 +364,7 @@ paths:
         description: A UUID string identifying this booking.
         required: true
       tags:
-      - bookings
+      - Bookings
       security:
       - jwtAuth: []
       responses:
@@ -378,7 +376,7 @@ paths:
           description: ''
   /api/v1/bookings/{id}/cancel/:
     patch:
-      operationId: bookings_cancel_partial_update
+      operationId: v1_bookings_cancel_partial_update
       parameters:
       - in: path
         name: id
@@ -388,18 +386,18 @@ paths:
         description: A UUID string identifying this booking.
         required: true
       tags:
-      - bookings
+      - v1
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedBookingRequest'
+              $ref: '#/components/schemas/PatchedBooking'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedBookingRequest'
+              $ref: '#/components/schemas/PatchedBooking'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedBookingRequest'
+              $ref: '#/components/schemas/PatchedBooking'
       security:
       - jwtAuth: []
       responses:
@@ -411,7 +409,7 @@ paths:
           description: ''
   /api/v1/bookings/{id}/reschedule/:
     patch:
-      operationId: bookings_reschedule_partial_update
+      operationId: v1_bookings_reschedule_partial_update
       parameters:
       - in: path
         name: id
@@ -421,18 +419,18 @@ paths:
         description: A UUID string identifying this booking.
         required: true
       tags:
-      - bookings
+      - v1
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedRescheduleBookingRequest'
+              $ref: '#/components/schemas/PatchedRescheduleBooking'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedRescheduleBookingRequest'
+              $ref: '#/components/schemas/PatchedRescheduleBooking'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedRescheduleBookingRequest'
+              $ref: '#/components/schemas/PatchedRescheduleBooking'
       security:
       - jwtAuth: []
       responses:
@@ -444,7 +442,7 @@ paths:
           description: ''
   /api/v1/events/event-types/:
     get:
-      operationId: events_event_types_list
+      operationId: v1_events_event_types_list
       parameters:
       - name: cursor
         required: false
@@ -471,7 +469,7 @@ paths:
         schema:
           type: string
       tags:
-      - events
+      - Event Types
       security:
       - jwtAuth: []
       responses:
@@ -482,20 +480,20 @@ paths:
                 $ref: '#/components/schemas/PaginatedEventTypeListList'
           description: ''
     post:
-      operationId: events_event_types_create
+      operationId: v1_events_event_types_create
       tags:
-      - events
+      - Event Types
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EventTypeRequest'
+              $ref: '#/components/schemas/EventType'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/EventTypeRequest'
+              $ref: '#/components/schemas/EventType'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/EventTypeRequest'
+              $ref: '#/components/schemas/EventType'
         required: true
       security:
       - jwtAuth: []
@@ -508,7 +506,7 @@ paths:
           description: ''
   /api/v1/events/event-types/{event_type_id}/availability/:
     get:
-      operationId: events_event_types_availability_list
+      operationId: v1_events_event_types_availability_list
       parameters:
       - name: cursor
         required: false
@@ -541,7 +539,7 @@ paths:
         schema:
           type: string
       tags:
-      - events
+      - Event types
       security:
       - jwtAuth: []
       responses:
@@ -552,7 +550,7 @@ paths:
                 $ref: '#/components/schemas/PaginatedAvailabilityRuleList'
           description: ''
     post:
-      operationId: events_event_types_availability_create
+      operationId: v1_events_event_types_availability_create
       parameters:
       - in: path
         name: event_type_id
@@ -561,18 +559,18 @@ paths:
           format: uuid
         required: true
       tags:
-      - events
+      - Event types
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AvailabilityRuleRequest'
+              $ref: '#/components/schemas/AvailabilityRule'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/AvailabilityRuleRequest'
+              $ref: '#/components/schemas/AvailabilityRule'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/AvailabilityRuleRequest'
+              $ref: '#/components/schemas/AvailabilityRule'
         required: true
       security:
       - jwtAuth: []
@@ -585,7 +583,7 @@ paths:
           description: ''
   /api/v1/events/event-types/{event_type_id}/availability/{id}/:
     get:
-      operationId: events_event_types_availability_retrieve
+      operationId: v1_events_event_types_availability_retrieve
       parameters:
       - in: path
         name: event_type_id
@@ -600,7 +598,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - events
+      - Event Types
       security:
       - jwtAuth: []
       responses:
@@ -611,7 +609,7 @@ paths:
                 $ref: '#/components/schemas/AvailabilityRule'
           description: ''
     delete:
-      operationId: events_event_types_availability_destroy
+      operationId: v1_events_event_types_availability_destroy
       parameters:
       - in: path
         name: event_type_id
@@ -626,7 +624,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - events
+      - Event Types
       security:
       - jwtAuth: []
       responses:
@@ -634,7 +632,7 @@ paths:
           description: No response body
   /api/v1/events/event-types/{event_type_id}/date-override/:
     get:
-      operationId: events_event_types_date_override_list
+      operationId: v1_events_event_types_date_override_list
       parameters:
       - name: cursor
         required: false
@@ -667,7 +665,7 @@ paths:
         schema:
           type: string
       tags:
-      - events
+      - Event Types
       security:
       - jwtAuth: []
       responses:
@@ -678,7 +676,7 @@ paths:
                 $ref: '#/components/schemas/PaginatedDateOverrideList'
           description: ''
     post:
-      operationId: events_event_types_date_override_create
+      operationId: v1_events_event_types_date_override_create
       parameters:
       - in: path
         name: event_type_id
@@ -687,18 +685,18 @@ paths:
           format: uuid
         required: true
       tags:
-      - events
+      - Event Types
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DateOverrideRequest'
+              $ref: '#/components/schemas/DateOverride'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/DateOverrideRequest'
+              $ref: '#/components/schemas/DateOverride'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/DateOverrideRequest'
+              $ref: '#/components/schemas/DateOverride'
         required: true
       security:
       - jwtAuth: []
@@ -711,7 +709,7 @@ paths:
           description: ''
   /api/v1/events/event-types/{event_type_id}/date-override/{id}/:
     get:
-      operationId: events_event_types_date_override_retrieve
+      operationId: v1_events_event_types_date_override_retrieve
       parameters:
       - in: path
         name: event_type_id
@@ -726,7 +724,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - events
+      - Event Types
       security:
       - jwtAuth: []
       responses:
@@ -737,7 +735,7 @@ paths:
                 $ref: '#/components/schemas/DateOverride'
           description: ''
     delete:
-      operationId: events_event_types_date_override_destroy
+      operationId: v1_events_event_types_date_override_destroy
       parameters:
       - in: path
         name: event_type_id
@@ -752,7 +750,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - events
+      - Event Types
       security:
       - jwtAuth: []
       responses:
@@ -760,7 +758,7 @@ paths:
           description: No response body
   /api/v1/events/event-types/{event_type_id}/slots/:
     get:
-      operationId: events_event_types_slots_list
+      operationId: v1_events_event_types_slots_list
       parameters:
       - in: query
         name: date
@@ -779,7 +777,7 @@ paths:
           type: string
           default: UTC
       tags:
-      - events
+      - Event Types
       security:
       - jwtAuth: []
       - {}
@@ -794,7 +792,7 @@ paths:
           description: ''
   /api/v1/events/event-types/{id}/:
     get:
-      operationId: events_event_types_retrieve
+      operationId: v1_events_event_types_retrieve
       parameters:
       - in: path
         name: id
@@ -804,7 +802,7 @@ paths:
         description: A UUID string identifying this event type.
         required: true
       tags:
-      - events
+      - Event Types
       security:
       - jwtAuth: []
       responses:
@@ -815,7 +813,7 @@ paths:
                 $ref: '#/components/schemas/EventTypeDetail'
           description: ''
     put:
-      operationId: events_event_types_update
+      operationId: v1_events_event_types_update
       parameters:
       - in: path
         name: id
@@ -825,18 +823,18 @@ paths:
         description: A UUID string identifying this event type.
         required: true
       tags:
-      - events
+      - Event Types
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EventTypeUpdateRequest'
+              $ref: '#/components/schemas/EventTypeUpdate'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/EventTypeUpdateRequest'
+              $ref: '#/components/schemas/EventTypeUpdate'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/EventTypeUpdateRequest'
+              $ref: '#/components/schemas/EventTypeUpdate'
         required: true
       security:
       - jwtAuth: []
@@ -848,7 +846,7 @@ paths:
                 $ref: '#/components/schemas/EventTypeUpdate'
           description: ''
     patch:
-      operationId: events_event_types_partial_update
+      operationId: v1_events_event_types_partial_update
       parameters:
       - in: path
         name: id
@@ -858,18 +856,18 @@ paths:
         description: A UUID string identifying this event type.
         required: true
       tags:
-      - events
+      - Event Types
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedEventTypeUpdateRequest'
+              $ref: '#/components/schemas/PatchedEventTypeUpdate'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedEventTypeUpdateRequest'
+              $ref: '#/components/schemas/PatchedEventTypeUpdate'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedEventTypeUpdateRequest'
+              $ref: '#/components/schemas/PatchedEventTypeUpdate'
       security:
       - jwtAuth: []
       responses:
@@ -880,7 +878,7 @@ paths:
                 $ref: '#/components/schemas/EventTypeUpdate'
           description: ''
     delete:
-      operationId: events_event_types_destroy
+      operationId: v1_events_event_types_destroy
       parameters:
       - in: path
         name: id
@@ -890,7 +888,7 @@ paths:
         description: A UUID string identifying this event type.
         required: true
       tags:
-      - events
+      - Event Types
       security:
       - jwtAuth: []
       responses:
@@ -898,10 +896,10 @@ paths:
           description: No response body
   /api/v1/health/:
     get:
-      operationId: health_retrieve
+      operationId: v1_health_retrieve
       description: Readiness probe — checks DB, Redis, and Celery worker connectivity.
       tags:
-      - health
+      - Health
       responses:
         '200':
           content:
@@ -917,72 +915,37 @@ paths:
           description: One or more dependencies failing
   /api/v1/users/me/:
     get:
-      operationId: users_me_retrieve
+      operationId: v1_users_me_retrieve
       tags:
-      - users
+      - Users
       security:
       - jwtAuth: []
       responses:
         '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserProfile'
-          description: ''
+          description: User profile data
     put:
-      operationId: users_me_update
+      operationId: v1_users_me_update
       tags:
-      - users
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UserProfileRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/UserProfileRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/UserProfileRequest'
-        required: true
+      - Users
       security:
       - jwtAuth: []
       responses:
         '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserProfile'
-          description: ''
+          description: User profile data
     patch:
-      operationId: users_me_partial_update
+      operationId: v1_users_me_partial_update
       tags:
-      - users
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedUserProfileRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedUserProfileRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedUserProfileRequest'
+      - Users
       security:
       - jwtAuth: []
       responses:
         '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserProfile'
-          description: ''
+          description: User profile data
   /api/v1/users/me/delete/:
     delete:
-      operationId: users_me_delete_destroy
+      operationId: v1_users_me_delete_destroy
       tags:
-      - users
+      - Users
       security:
       - jwtAuth: []
       responses:
@@ -990,25 +953,29 @@ paths:
           description: No response body
   /api/v1/users/me/password/:
     patch:
-      operationId: users_me_password_partial_update
+      operationId: v1_users_me_password_partial_update
       tags:
-      - users
+      - Users
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedChangePasswordRequest'
+              $ref: '#/components/schemas/PatchedChangePassword'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedChangePasswordRequest'
+              $ref: '#/components/schemas/PatchedChangePassword'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedChangePasswordRequest'
+              $ref: '#/components/schemas/PatchedChangePassword'
       security:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangePassword'
+          description: ''
 components:
   schemas:
     AnalyticsResponse:
@@ -1059,24 +1026,6 @@ components:
       - end_time
       - event_type
       - start_time
-    AvailabilityRuleRequest:
-      type: object
-      properties:
-        day_of_week:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
-        start_time:
-          type: string
-          format: time
-        end_time:
-          type: string
-          format: time
-      required:
-      - day_of_week
-      - end_time
-      - start_time
     Booking:
       type: object
       properties:
@@ -1085,7 +1034,9 @@ components:
           format: uuid
           readOnly: true
         status:
-          $ref: '#/components/schemas/BookingStatusEnum'
+          allOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          default: confirmed
         start_time:
           type: string
           format: date-time
@@ -1110,6 +1061,19 @@ components:
         * `confirmed` - Confirmed
         * `cancelled` - Cancelled
         * `rescheduled` - Rescheduled
+    ChangePassword:
+      type: object
+      properties:
+        old_password:
+          type: string
+          writeOnly: true
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - new_password
+      - old_password
     CreateBooking:
       type: object
       properties:
@@ -1139,38 +1103,6 @@ components:
       - invitee_name
       - invitee_timezone
       - start_time
-    CreateBookingRequest:
-      type: object
-      properties:
-        event_type:
-          type: string
-          format: uuid
-        start_time:
-          type: string
-          format: date-time
-        invitee_name:
-          type: string
-          minLength: 1
-        invitee_email:
-          type: string
-          format: email
-          minLength: 1
-        invitee_timezone:
-          type: string
-          minLength: 1
-        invitee_notes:
-          type: string
-          nullable: true
-        idempotency_key:
-          type: string
-          nullable: true
-      required:
-      - event_type
-      - idempotency_key
-      - invitee_email
-      - invitee_name
-      - invitee_timezone
-      - start_time
     DateOverride:
       type: object
       properties:
@@ -1179,24 +1111,7 @@ components:
           format: date
         is_unavailable:
           type: boolean
-        custom_start:
-          type: string
-          format: time
-          nullable: true
-        custom_end:
-          type: string
-          format: time
-          nullable: true
-      required:
-      - specific_date
-    DateOverrideRequest:
-      type: object
-      properties:
-        specific_date:
-          type: string
-          format: date
-        is_unavailable:
-          type: boolean
+          default: false
         custom_start:
           type: string
           format: time
@@ -1239,6 +1154,7 @@ components:
           format: int64
         color:
           type: string
+          default: '#0069FF'
           maxLength: 7
         location_type:
           $ref: '#/components/schemas/LocationTypeEnum'
@@ -1247,8 +1163,10 @@ components:
           nullable: true
         is_active:
           type: boolean
+          default: true
         is_paid:
           type: boolean
+          default: false
         price_cents:
           type: integer
           maximum: 9223372036854775807
@@ -1258,29 +1176,36 @@ components:
         currency:
           type: string
           nullable: true
+          default: USD
           maxLength: 3
         assignment_rule:
-          $ref: '#/components/schemas/AssignmentRuleEnum'
+          allOf:
+          - $ref: '#/components/schemas/AssignmentRuleEnum'
+          default: direct
         buffer_before_min:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 0
         buffer_after_min:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 0
         min_notice_hours:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 24
         max_future_days:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 60
         owner:
           type: string
           format: uuid
@@ -1325,27 +1250,33 @@ components:
           type: string
           nullable: true
         assignment_rule:
-          $ref: '#/components/schemas/AssignmentRuleEnum'
+          allOf:
+          - $ref: '#/components/schemas/AssignmentRuleEnum'
+          default: direct
         buffer_before_min:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 0
         buffer_after_min:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 0
         min_notice_hours:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 24
         max_future_days:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 60
       required:
       - duration_minutes
       - location_type
@@ -1360,6 +1291,7 @@ components:
           readOnly: true
         is_active:
           type: boolean
+          default: true
         owner:
           type: string
           format: uuid
@@ -1382,74 +1314,6 @@ components:
       - id
       - location_type
       - owner
-      - title
-    EventTypeRequest:
-      type: object
-      properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        description:
-          type: string
-          nullable: true
-        duration_minutes:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        color:
-          type: string
-          minLength: 1
-          maxLength: 7
-        location_type:
-          $ref: '#/components/schemas/LocationTypeEnum'
-        location_value:
-          type: string
-          nullable: true
-        is_active:
-          type: boolean
-        is_paid:
-          type: boolean
-        price_cents:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-          nullable: true
-        currency:
-          type: string
-          nullable: true
-          maxLength: 3
-        assignment_rule:
-          $ref: '#/components/schemas/AssignmentRuleEnum'
-        buffer_before_min:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        buffer_after_min:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        min_notice_hours:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        max_future_days:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        team:
-          type: string
-          format: uuid
-          nullable: true
-      required:
-      - duration_minutes
-      - location_type
       - title
     EventTypeUpdate:
       type: object
@@ -1475,77 +1339,33 @@ components:
           type: string
           nullable: true
         assignment_rule:
-          $ref: '#/components/schemas/AssignmentRuleEnum'
+          allOf:
+          - $ref: '#/components/schemas/AssignmentRuleEnum'
+          default: direct
         buffer_before_min:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 0
         buffer_after_min:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 0
         min_notice_hours:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 24
         max_future_days:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
-      required:
-      - duration_minutes
-      - location_type
-      - title
-    EventTypeUpdateRequest:
-      type: object
-      properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        team:
-          type: string
-          format: uuid
-          nullable: true
-        description:
-          type: string
-          nullable: true
-        duration_minutes:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        location_type:
-          $ref: '#/components/schemas/LocationTypeEnum'
-        location_value:
-          type: string
-          nullable: true
-        assignment_rule:
-          $ref: '#/components/schemas/AssignmentRuleEnum'
-        buffer_before_min:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        buffer_after_min:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        min_notice_hours:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        max_future_days:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
+          default: 60
       required:
       - duration_minutes
       - location_type
@@ -1590,16 +1410,6 @@ components:
         email:
           type: string
           format: email
-          maxLength: 100
-      required:
-      - email
-    LoginRequest:
-      type: object
-      properties:
-        email:
-          type: string
-          format: email
-          minLength: 1
           maxLength: 100
         password:
           type: string
@@ -1695,18 +1505,6 @@ components:
       required:
       - new_password
       - token
-    PasswordResetConfirmRequest:
-      type: object
-      properties:
-        token:
-          type: string
-          minLength: 1
-        new_password:
-          type: string
-          minLength: 8
-      required:
-      - new_password
-      - token
     PasswordResetRequest:
       type: object
       properties:
@@ -1716,21 +1514,17 @@ components:
           maxLength: 100
       required:
       - email
-    PasswordResetRequestRequest:
+    PatchedBooking:
       type: object
       properties:
-        email:
+        id:
           type: string
-          format: email
-          minLength: 1
-          maxLength: 100
-      required:
-      - email
-    PatchedBookingRequest:
-      type: object
-      properties:
+          format: uuid
+          readOnly: true
         status:
-          $ref: '#/components/schemas/BookingStatusEnum'
+          allOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          default: confirmed
         start_time:
           type: string
           format: date-time
@@ -1740,23 +1534,21 @@ components:
         event_type:
           type: string
           format: uuid
-    PatchedChangePasswordRequest:
+    PatchedChangePassword:
       type: object
       properties:
         old_password:
           type: string
           writeOnly: true
-          minLength: 1
         new_password:
           type: string
           writeOnly: true
           minLength: 8
-    PatchedEventTypeUpdateRequest:
+    PatchedEventTypeUpdate:
       type: object
       properties:
         title:
           type: string
-          minLength: 1
           maxLength: 200
         team:
           type: string
@@ -1776,56 +1568,39 @@ components:
           type: string
           nullable: true
         assignment_rule:
-          $ref: '#/components/schemas/AssignmentRuleEnum'
+          allOf:
+          - $ref: '#/components/schemas/AssignmentRuleEnum'
+          default: direct
         buffer_before_min:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 0
         buffer_after_min:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 0
         min_notice_hours:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          default: 24
         max_future_days:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
-    PatchedRescheduleBookingRequest:
+          default: 60
+    PatchedRescheduleBooking:
       type: object
       properties:
         start_time:
           type: string
           format: date-time
-    PatchedUserProfileRequest:
-      type: object
-      properties:
-        first_name:
-          type: string
-          maxLength: 150
-        last_name:
-          type: string
-          maxLength: 150
-        username:
-          type: string
-          minLength: 1
-          maxLength: 100
-        timezone:
-          type: string
-          minLength: 1
-        locale:
-          type: string
-          minLength: 1
-          maxLength: 10
-        avatar_url:
-          type: string
-          nullable: true
     Register:
       type: object
       properties:
@@ -1837,6 +1612,15 @@ components:
           type: string
           format: email
           maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+        password2:
+          type: string
+          writeOnly: true
+          title: Confirm Password
+          minLength: 8
         first_name:
           type: string
           maxLength: 150
@@ -1851,40 +1635,6 @@ components:
       required:
       - email
       - id
-      - timezone
-      - username
-    RegisterRequest:
-      type: object
-      properties:
-        email:
-          type: string
-          format: email
-          minLength: 1
-          maxLength: 254
-        password:
-          type: string
-          writeOnly: true
-          minLength: 8
-        password2:
-          type: string
-          writeOnly: true
-          minLength: 8
-          title: Confirm Password
-        first_name:
-          type: string
-          maxLength: 150
-        last_name:
-          type: string
-          maxLength: 150
-        username:
-          type: string
-          minLength: 1
-          maxLength: 100
-        timezone:
-          type: string
-          minLength: 1
-      required:
-      - email
       - password
       - password2
       - timezone
@@ -1906,16 +1656,6 @@ components:
           maxLength: 100
       required:
       - email
-    ResendVerificationRequest:
-      type: object
-      properties:
-        email:
-          type: string
-          format: email
-          minLength: 1
-          maxLength: 100
-      required:
-      - email
     Slot:
       type: object
       properties:
@@ -1928,80 +1668,15 @@ components:
       required:
       - end
       - start
-    UserProfile:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-          readOnly: true
-        email:
-          type: string
-          format: email
-          readOnly: true
-        first_name:
-          type: string
-          maxLength: 150
-        last_name:
-          type: string
-          maxLength: 150
-        full_name:
-          type: string
-          readOnly: true
-        username:
-          type: string
-          maxLength: 100
-        timezone:
-          type: string
-        locale:
-          type: string
-          maxLength: 10
-        avatar_url:
-          type: string
-          nullable: true
-        is_verified:
-          type: boolean
-          readOnly: true
-        date_joined:
-          type: string
-          format: date-time
-          readOnly: true
-      required:
-      - date_joined
-      - email
-      - full_name
-      - id
-      - is_verified
-      - timezone
-      - username
-    UserProfileRequest:
-      type: object
-      properties:
-        first_name:
-          type: string
-          maxLength: 150
-        last_name:
-          type: string
-          maxLength: 150
-        username:
-          type: string
-          minLength: 1
-          maxLength: 100
-        timezone:
-          type: string
-          minLength: 1
-        locale:
-          type: string
-          minLength: 1
-          maxLength: 10
-        avatar_url:
-          type: string
-          nullable: true
-      required:
-      - timezone
-      - username
   securitySchemes:
     jwtAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+tags:
+- name: Auth
+- name: Users
+- name: Event Types
+- name: Bookings
+- name: Analytics
+- name: Health
