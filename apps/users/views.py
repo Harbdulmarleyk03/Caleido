@@ -87,6 +87,7 @@ class VerifyEmailView(APIView):
 @extend_schema(tags=["Auth"], summary="Resend verification email")
 class ResendVerificationEmailView(APIView):
     permission_classes = [AllowAny]
+    authentication_classes = []
     serializer_class = ResendVerificationSerializer
     COOLDOWN_SECONDS = 60
 
