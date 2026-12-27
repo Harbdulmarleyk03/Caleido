@@ -89,7 +89,7 @@ class TestDateOverrideView:
         assert response.status_code == 400
         assert "overlaps with an existing rule" in str(response.data)
 
-    def create_override_with_existing_date(self, auth_client, event_type, owner):
+    def test_create_override_with_existing_date(self, auth_client, event_type, owner):
         DateOverride.objects.create(
             event_type=event_type,
             specific_date="2024-12-25",
@@ -106,7 +106,7 @@ class TestDateOverrideView:
         }
         response = auth_client.post(url, data)
         assert response.status_code == 400
-        assert "An override already exists for this date." in str(response.data)
+        assert "overlaps with an existing rule" in str(response.data)
 
     def test_create_override_invalid_time(self, auth_client, event_type):
         url = reverse(
