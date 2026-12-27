@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from apps.health.services import HealthService
 from drf_spectacular.utils import extend_schema, OpenApiResponse
-from drf_spectacular.types import OpenApiTypes
+from apps.health.serializers import HealthCheckSerializer
 
 
 class HealthAPIView(APIView):
@@ -11,21 +11,19 @@ class HealthAPIView(APIView):
     authentication_classes = []
 
     @extend_schema(
-        auth=[],  # explicitly unauthenticated — no security scheme applies here
+        tags=["Health"],
+        summary="Readiness probe — checks DB, Redis, and Celery worker connectivity.",
+        request=None,
         responses={
             200: OpenApiResponse(
-                response=OpenApiTypes.OBJECT,
-                description="All dependencies (database, Redis, Celery) healthy.",
+                response=HealthCheckSerializer, description="All dependencies healthy"
             ),
             503: OpenApiResponse(
-                response=OpenApiTypes.OBJECT,
-                description="One or more dependencies unhealthy — see per-dependency status in the body.",
+                response=HealthCheckSerializer,
+                description="One or more dependencies failing",
             ),
         },
-        description=(
-            "Liveness/readiness probe. Independently checks database, Redis, and "
-            "Celery connectivity with per-dependency timeouts. Public, unthrottled."
-        ),
+        description="Readiness probe — checks DB, Redis, and Celery worker connectivity.",
     )
     def get(self, request):
         data = HealthService.run_all_check()

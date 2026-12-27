@@ -24,14 +24,7 @@ from .tokens import verify_verification_token, verify_password_reset_token
 from django.core.cache import cache
 from .tasks import send_verification_email, send_password_reset_email
 from .google_client import exchange_code_for_tokens, get_google_auth_url, get_user_info
-from drf_spectacular.utils import (
-    extend_schema,
-    OpenApiParameter,
-    OpenApiResponse,
-    inline_serializer,
-)
-from drf_spectacular.types import OpenApiTypes
-from rest_framework import serializers as drf_serializers
+from drf_spectacular.utils import OpenApiParameter, extend_schema, OpenApiResponse
 
 User = get_user_model()
 auth_service = AuthService()
@@ -49,6 +42,7 @@ ErrorResponseSerializer = inline_serializer(
 )
 
 
+@extend_schema(tags=["Auth"], summary="Register a new user")
 class RegisterView(APIView):
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
@@ -67,6 +61,20 @@ class RegisterView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+@extend_schema(
+    parameters=[
+        OpenApiParameter(
+            name="token",
+            type=str,
+            location=OpenApiParameter.QUERY,
+            required=True,
+            description="Token from the verification email",
+        ),
+    ],
+    tags=["Auth"],
+    responses={200: OpenApiResponse(description="Email verified")},
+    summary="Verify user email",
+)
 class VerifyEmailView(APIView):
     permission_classes = [AllowAny]
 
@@ -107,8 +115,10 @@ class VerifyEmailView(APIView):
         )
 
 
+@extend_schema(tags=["Auth"], summary="Resend verification email")
 class ResendVerificationEmailView(APIView):
     permission_classes = [AllowAny]
+    authentication_classes = []
     serializer_class = ResendVerificationSerializer
     COOLDOWN_SECONDS = 60
 
@@ -152,6 +162,7 @@ class ResendVerificationEmailView(APIView):
         )
 
 
+@extend_schema(tags=["Auth"], summary="Login user and return JWT tokens")
 class LoginView(APIView):
     serializer_class = LoginSerializer
     permission_classes = [AllowAny]
@@ -168,6 +179,17 @@ class LoginView(APIView):
         )
 
 
+@extend_schema(
+    tags=["Auth"],
+    summary="Refresh JWT tokens",
+    request={
+        "application/json": {
+            "type": "object",
+            "properties": {"refresh": {"type": "string"}},
+        }
+    },
+    responses={200: OpenApiResponse(description="New access/refresh pair")},
+)
 class TokenRefreshView(APIView):
     permission_classes = [AllowAny]
     renderer_classes = [JSONRenderer]
@@ -211,6 +233,17 @@ class TokenRefreshView(APIView):
             )
 
 
+@extend_schema(
+    tags=["Auth"],
+    summary="Logout user by blacklisting the provided refresh token",
+    request={
+        "application/json": {
+            "type": "object",
+            "properties": {"refresh": {"type": "string"}},
+        }
+    },
+    responses={204: None},
+)
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
     renderer_classes = [JSONRenderer]
@@ -238,12 +271,18 @@ class LogoutView(APIView):
             token.blacklist()
         except Exception:
             return Response(
-                {"error": "Failed to blacklist token"},
+                {"error": "Token is invalid or already blacklisted."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(
+    tags=["Auth"],
+    summary="Logout user from all devices",
+    request=None,
+    responses={204: None},
+)
 class LogoutAllView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -267,6 +306,7 @@ class LogoutAllView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(tags=["Auth"], summary="Request password reset email")
 class PasswordResetRequestView(APIView):
     permission_classes = [AllowAny]
     serializer_class = PasswordResetRequestSerializer
@@ -283,6 +323,7 @@ class PasswordResetRequestView(APIView):
         return Response(status=status.HTTP_200_OK)
 
 
+@extend_schema(tags=["Auth"], summary="Confirm password reset")
 class PasswordResetConfirmView(APIView):
     permission_classes = [AllowAny]
     serializer_class = PasswordResetConfirmSerializer
@@ -309,6 +350,7 @@ class PasswordResetConfirmView(APIView):
             )
 
 
+@extend_schema(tags=["Users"], summary="Change user password")
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
     serializer_class = ChangePasswordSerializer
@@ -327,6 +369,14 @@ class ChangePasswordView(APIView):
         )
 
 
+@extend_schema(
+    tags=["Auth"],
+    summary="Redirect to Google OAuth consent screen",
+    request=None,
+    responses={
+        200: OpenApiResponse(description="Access to Google's OAuth consent screen")
+    },
+)
 class GoogleOAuthRedirectView(APIView):
     permission_classes = [AllowAny]
 
@@ -344,6 +394,11 @@ class GoogleOAuthRedirectView(APIView):
         return Response({"url": url}, status=status.HTTP_200_OK)
 
 
+@extend_schema(
+    tags=["Auth"],
+    summary="Handle Google OAuth callback",
+    responses={200: OpenApiResponse(description="JWT pair on success")},
+)
 class GoogleOAuthCallbackView(APIView):
     permission_classes = [AllowAny]
 
@@ -394,6 +449,12 @@ class GoogleOAuthCallbackView(APIView):
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
+@extend_schema(
+    tags=["Users"],
+    summary="Retrieve or update user profile",
+    request=None,
+    responses={200: OpenApiResponse(description="User profile data")},
+)
 class UserProfileView(RetrieveUpdateAPIView):
     serializer_class = UserProfileSerializer
     permission_classes = [IsAuthenticated]
@@ -405,6 +466,9 @@ class UserProfileView(RetrieveUpdateAPIView):
         return self.request.user
 
 
+@extend_schema(
+    tags=["Users"], summary="Delete user account", request=None, responses={204: None}
+)
 class AccountDeleteView(APIView):
     permission_classes = [IsAuthenticated]
 

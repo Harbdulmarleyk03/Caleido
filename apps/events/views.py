@@ -9,6 +9,7 @@ from apps.events.serializers import (
     EventTypeUpdateSerializer,
     AvailabilityRuleSerializer,
     DateOverrideSerializer,
+    SlotSerializer,
 )
 from django.shortcuts import get_object_or_404
 from rest_framework.renderers import JSONRenderer, BrowsableAPIRenderer
@@ -27,12 +28,26 @@ from common.pagination import (
     DateOverrideCursorPagination,
     EventTypeCursorPagination,
 )
-from drf_spectacular.utils import extend_schema, OpenApiParameter, inline_serializer
-from drf_spectacular.types import OpenApiTypes
-from rest_framework import serializers as drf_serializers
+from drf_spectacular.utils import extend_schema, OpenApiParameter, extend_schema_view
 
 
 # Event Type Views
+@extend_schema_view(
+    list=extend_schema(
+        tags=["Event Types"], summary="List all event types for the authenticated owner"
+    ),
+    create=extend_schema(tags=["Event Types"], summary="Create a new event type"),
+    retrieve=extend_schema(
+        tags=["Event Types"], summary="Retrieve details of a specific event type"
+    ),
+    update=extend_schema(tags=["Event Types"], summary="Update an existing event type"),
+    partial_update=extend_schema(
+        tags=["Event Types"], summary="Partially update an existing event type"
+    ),
+    destroy=extend_schema(
+        tags=["Event Types"], summary="Delete an existing event type"
+    ),
+)
 class EventTypeViewSet(viewsets.ModelViewSet):
     renderer_classes = [JSONRenderer, BrowsableAPIRenderer]
     pagination_class = EventTypeCursorPagination
@@ -48,23 +63,21 @@ class EventTypeViewSet(viewsets.ModelViewSet):
     def get_serializer_class(self, *args, **kwargs):
 
         if self.action == "create":
-            serializer_class = EventTypeSerializer
-            return serializer_class
+            return EventTypeSerializer
 
         elif self.action == "list":
-            serializer_class = EventTypeListSerializer
-            return serializer_class
+            return EventTypeListSerializer
 
         elif self.action == "retrieve":
-            serializer_class = EventTypeDetailSerializer
-            return serializer_class
+            return EventTypeDetailSerializer
 
         elif self.action in ["update", "partial_update"]:
-            serializer_class = EventTypeUpdateSerializer
-            return serializer_class
+            return EventTypeUpdateSerializer
         return EventTypeSerializer
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return EventType.objects.none()
         return EventType.objects.filter(owner=self.request.user)
 
     def create(self, request):
@@ -92,16 +105,14 @@ class EventTypeViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def retrieve(self, request, pk=None):
-        queryset = EventType.objects.select_related("owner").all()
-        event_type = get_object_or_404(queryset, pk=pk)
+        event_type = get_object_or_404(self.get_queryset(), pk=pk)
         self.check_object_permissions(request, event_type)
         serializer = self.get_serializer(event_type)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def update(self, request, pk=None, **kwargs):
-        partial = kwargs.pop("partial", False)  # captures partial=True from PATCH
-        queryset = EventType.objects.select_related("owner").all()
-        event_type = get_object_or_404(queryset, pk=pk)
+        partial = kwargs.pop("partial", False)
+        event_type = get_object_or_404(self.get_queryset(), pk=pk)
         self.check_object_permissions(request, event_type)
         serializer = self.get_serializer(event_type, data=request.data, partial=partial)
         if serializer.is_valid(raise_exception=True):
@@ -110,13 +121,16 @@ class EventTypeViewSet(viewsets.ModelViewSet):
         return Response(status=status.HTTP_400_BAD_REQUEST)
 
     def destroy(self, request, pk=None):
-        event_type = get_object_or_404(EventType, pk=pk)
+        event_type = get_object_or_404(self.get_queryset(), pk=pk)
         self.check_object_permissions(request, event_type)
         event_type.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 # Availability Rules Views
+@extend_schema(
+    tags=["Event Types"], summary="List and create availability rules for an event type"
+)
 class AvailabilityRuleListCreateView(generics.ListCreateAPIView):
     serializer_class = AvailabilityRuleSerializer
     permission_classes = [IsAuthenticated, IsNestedResourceOwner]
@@ -131,12 +145,15 @@ class AvailabilityRuleListCreateView(generics.ListCreateAPIView):
         return self._event_type
 
     def get_serializer_context(self):
-        # Injects event_type so the serializer can do overlap validation
         context = super().get_serializer_context()
-        context["event_type"] = self.get_event_type()
+        # Injects event_type so the serializer can do overlap validation
+        if not getattr(self, "swagger_fake_view", False):
+            context["event_type"] = self.get_event_type()
         return context
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return AvailabilityRule.objects.none()
         return AvailabilityRule.objects.filter(event_type=self.get_event_type())
 
     def perform_create(self, serializer):
@@ -146,6 +163,10 @@ class AvailabilityRuleListCreateView(generics.ListCreateAPIView):
         )
 
 
+@extend_schema(
+    tags=["Event Types"],
+    summary="Retrieve or delete an availability rule for an event type",
+)
 class AvailabilityRuleDetailView(generics.RetrieveDestroyAPIView):
     serializer_class = AvailabilityRuleSerializer
     permission_classes = [IsAuthenticated, IsNestedResourceOwner]
@@ -157,6 +178,9 @@ class AvailabilityRuleDetailView(generics.RetrieveDestroyAPIView):
         )
 
 
+@extend_schema(
+    tags=["Event Types"], summary="List and create date overrides for an event type"
+)
 class DateOverrideListCreateView(generics.ListCreateAPIView):
     serializer_class = DateOverrideSerializer
     permission_classes = [IsAuthenticated, IsNestedResourceOwner]
@@ -173,10 +197,13 @@ class DateOverrideListCreateView(generics.ListCreateAPIView):
     def get_serializer_context(self):
         # Injects event_type so the serializer can do overlap validation
         context = super().get_serializer_context()
-        context["event_type"] = self.get_event_type()
+        if not getattr(self, "swagger_fake_view", False):
+            context["event_type"] = self.get_event_type()
         return context
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return DateOverride.objects.none()
         return DateOverride.objects.filter(event_type=self.get_event_type())
 
     def perform_create(self, serializer):
@@ -186,6 +213,9 @@ class DateOverrideListCreateView(generics.ListCreateAPIView):
         )
 
 
+@extend_schema(
+    tags=["Event Types"], summary="Retrieve or delete a date override for an event type"
+)
 class DateOverrideDetailView(generics.RetrieveDestroyAPIView):
     serializer_class = DateOverrideSerializer
     permission_classes = [IsAuthenticated, IsNestedResourceOwner]
@@ -201,43 +231,13 @@ class SlotListView(APIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
+        tags=["Event Types"],
+        summary="List available time slots for a specific date and event type",
         parameters=[
-            OpenApiParameter(
-                name="date",
-                type=OpenApiTypes.DATE,
-                location=OpenApiParameter.QUERY,
-                required=True,
-                description="Date to compute available slots for, YYYY-MM-DD.",
-            ),
-            OpenApiParameter(
-                name="timezone",
-                type=OpenApiTypes.STR,
-                location=OpenApiParameter.QUERY,
-                required=False,
-                default="UTC",
-                description="IANA timezone the returned slot times are expressed in.",
-            ),
+            OpenApiParameter("date", str, description="YYYY-MM-DD"),
+            OpenApiParameter("timezone", str, required=False, default="UTC"),
         ],
-        responses={
-            200: inline_serializer(
-                name="SlotListResponse",
-                fields={
-                    "slots": drf_serializers.ListField(
-                        child=drf_serializers.DictField()
-                    )
-                },
-            ),
-            400: inline_serializer(
-                name="SlotListError",
-                fields={"error": drf_serializers.CharField()},
-            ),
-        },
-        description=(
-            "Computes available booking slots for an event type on a given date, "
-            "honoring availability rules, date overrides, existing bookings, "
-            "buffers, and minimum notice. Cached 60s, keyed on owner timezone. "
-            "Public endpoint — no authentication required."
-        ),
+        responses={200: SlotSerializer(many=True)},
     )
     def get(self, request, event_type_id):
         date_str = request.query_params.get("date")
@@ -288,7 +288,7 @@ class SlotListView(APIView):
         slots = SlotCacheService.get_slots(
             event_type_id=event_type_id,
             date=target_date.isoformat(),
-            timezone=owner_timezone,
+            timezone=f"{owner_timezone}|{timezone}",
             generate_slots=compute,
         )
         response = Response({"slots": slots})

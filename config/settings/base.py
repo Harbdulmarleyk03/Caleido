@@ -32,6 +32,7 @@ THIRD_PARTY_APPS = [
     "django_filters",
     "django_extensions",
     "drf_spectacular",
+    "anymail",
 ]
 
 LOCAL_APPS = [
@@ -39,9 +40,7 @@ LOCAL_APPS = [
     "apps.teams",
     "apps.events",
     "apps.bookings",
-    "apps.integrations",
     "apps.payments",
-    "apps.webhooks",
     "apps.analytics",
     "apps.health",
 ]
@@ -79,18 +78,17 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Caleido API",
-    "DESCRIPTION": (
-        "Production-grade scheduling platform API — JWT + Google OAuth2 auth, "
-        "race-condition-safe bookings, Redis-cached availability, async "
-        "reminders via Celery, RFC 5545 iCal export."
-    ),
+    "DESCRIPTION": "Production-grade Appointment Booking and Scheduling API.",
     "VERSION": "1.0.0",
-    # False: the schema endpoint itself isn't part of the schema it describes.
     "SERVE_INCLUDE_SCHEMA": False,
-    # Only document api/v1/* — excludes Django admin and any future
-    # non-API routes from ever leaking into the public schema.
-    "SCHEMA_PATH_PREFIX": r"/api/v1",
-    "COMPONENT_SPLIT_REQUEST": True,
+    "TAGS": [
+        {"name": "Auth"},
+        {"name": "Users"},
+        {"name": "Event Types"},
+        {"name": "Bookings"},
+        {"name": "Analytics"},
+        {"name": "Health"},
+    ],
 }
 
 SIMPLE_JWT = {
@@ -125,6 +123,7 @@ CORS_ALLOW_HEADERS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",  # must be high up
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -155,22 +154,28 @@ CACHES = {
         "BACKEND": "django_redis.cache.RedisCache",
         "LOCATION": env("REDIS_URL", default="redis://localhost:6379/0"),
         "OPTIONS": {
-            "IGNORE_EXCEPTIONS": True,
+            "IGNORE_EXCEPTIONS": env.bool("REDIS_IGNORE_EXCEPTIONS", default=True),
             "CLIENT_CLASS": "django_redis.client.DefaultClient",
         },
         "TIMEOUT": 300,
     }
 }
 
-EMAIL_BACKEND = env(
-    "EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend"
-)
+CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
+REMINDERS_ENABLED = env.bool("REMINDERS_ENABLED", default=True)
+
+ANYMAIL = {
+    "RESEND_API_KEY": env("RESEND_API_KEY", default=""),
+}
+
+EMAIL_BACKEND = env("EMAIL_BACKEND", default="anymail.backends.resend.EmailBackend")
 EMAIL_HOST = env("EMAIL_HOST", default="localhost")
 EMAIL_PORT = env.int("EMAIL_PORT", default=25)
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
+EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="noreply@localhost")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="onboarding@resend.dev")
 
 HEALTH_CHECK_TIMEOUTS = {
     "DATABASE": 1,
@@ -223,6 +228,7 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 

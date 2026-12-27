@@ -26,6 +26,7 @@ class EventTypeDetailSerializer(serializers.ModelSerializer):
             "min_notice_hours",
             "max_future_days",
         ]
+        read_only_fields = ["owner"]
 
 
 class EventTypeUpdateSerializer(serializers.ModelSerializer):
@@ -99,7 +100,10 @@ class DateOverrideSerializer(serializers.ModelSerializer):
         read_only_fields = ["event_type"]
 
     def validate(self, data):
-        is_unavailable = data.get("is_unavailable")
+        is_unavailable = data.get("is_unavailable", False)
+        specific_date = data.get("specific_date")
+        event_type = self.context.get("event_type")
+
         if not is_unavailable:
             custom_start = data.get("custom_start")
             custom_end = data.get("custom_end")
@@ -107,39 +111,40 @@ class DateOverrideSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     "Start time and end time are required when is_unavailable is False"
                 )
-            if data["custom_start"] >= data["custom_end"]:
+            if custom_start >= custom_end:
                 raise serializers.ValidationError(
                     "Start time must occur before end time"
                 )
 
-        event_type = self.context.get("event_type")
-        if event_type:
-            overlapping = DateOverride.objects.filter(
-                event_type=event_type,
-                specific_date=data["specific_date"],
-                is_unavailable=False,
-                custom_start__lt=data["custom_end"],
-                custom_end__gt=data["custom_start"],
-            )
-
-            if self.instance:
-                overlapping = overlapping.exclude(pk=self.instance.pk)
-
-            if overlapping.exists():
-                raise serializers.ValidationError(
-                    "This time window overlaps with an existing rule."
+            if event_type and specific_date:
+                overlapping = DateOverride.objects.filter(
+                    event_type=event_type,
+                    specific_date=specific_date,
+                    is_unavailable=False,
+                    custom_start__lt=custom_end,
+                    custom_end__gt=custom_start,
                 )
+                if self.instance:
+                    overlapping = overlapping.exclude(pk=self.instance.pk)
+                if overlapping.exists():
+                    raise serializers.ValidationError(
+                        "This time window overlaps with an existing rule."
+                    )
 
+        if event_type and specific_date:
             existing = DateOverride.objects.filter(
-                event_type=event_type, specific_date=data["specific_date"]
+                event_type=event_type, specific_date=specific_date
             )
-
             if self.instance:
                 existing = existing.exclude(pk=self.instance.pk)
-
             if existing.exists():
                 raise serializers.ValidationError(
                     "An override already exists for this date."
                 )
 
         return data
+
+
+class SlotSerializer(serializers.Serializer):
+    start = serializers.DateTimeField()
+    end = serializers.DateTimeField()

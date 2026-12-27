@@ -1,4 +1,4 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets, status, mixins
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from apps.bookings.models import Booking
 from apps.bookings.serializers import (
@@ -23,11 +23,40 @@ from rest_framework.views import APIView
 from django.http import HttpResponse
 from django.core.exceptions import PermissionDenied
 from apps.bookings.ical import IcalExportService
-from drf_spectacular.utils import extend_schema, OpenApiResponse
+from drf_spectacular.utils import extend_schema, OpenApiResponse, extend_schema_view
 from drf_spectacular.types import OpenApiTypes
 
 
-class BookingViewSet(viewsets.ModelViewSet):
+@extend_schema_view(
+    list=extend_schema(
+        tags=["Bookings"], summary="List all bookings for the authenticated owner"
+    ),
+    create=extend_schema(tags=["Bookings"], summary="Create a new booking"),
+    retrieve=extend_schema(
+        tags=["Bookings"], summary="Retrieve details of a specific booking"
+    ),
+    cancel=extend_schema(tags=["Bookings"], summary="Cancel an existing booking"),
+    reschedule=extend_schema(
+        tags=["Bookings"], summary="Reschedule an existing booking"
+    ),
+)
+class BookingViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    # Deliberately NOT ModelViewSet — that bundles UpdateModelMixin and
+    # DestroyModelMixin, which would wire PUT/PATCH/DELETE onto the base
+    # /bookings/{id}/ route. Bookings are never overwritten wholesale or
+    # hard-deleted; they're only ever cancelled or rescheduled via the
+    # explicit @action endpoints below. Before this fix, a PUT/PATCH/DELETE
+    # to the base detail route would reach get_serializer_class(), fall
+    # through its implicit `return None` for unhandled actions, and crash
+    # with 'NoneType' object is not callable — a real 500 in production,
+    # not just a schema-generation artifact. Only inheriting the mixins we
+    # actually support means DRF's router now returns a correct 405 Method
+    # Not Allowed for those verbs instead.
     filter_backends = [DjangoFilterBackend, OrderingFilter]
     filterset_class = BookingFilter
     ordering_fields = ["start_time", "id"]
@@ -50,6 +79,11 @@ class BookingViewSet(viewsets.ModelViewSet):
             return CreateBookingSerializer
         elif self.action in ["list", "retrieve"]:
             return BookingSerializer
+        elif self.action == "reschedule":
+            return RescheduleBookingSerializer
+        elif self.action == "cancel":
+            return BookingSerializer  # no body; used for schema/introspection only
+        return BookingSerializer
 
     def create(self, request):
         data = request.data.copy()
@@ -77,6 +111,8 @@ class BookingViewSet(viewsets.ModelViewSet):
         )
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Booking.objects.none()
         return Booking.objects.filter(
             event_type__owner=self.request.user
         ).select_related("event_type", "invitee")
@@ -86,6 +122,11 @@ class BookingViewSet(viewsets.ModelViewSet):
         methods=["patch"],
         url_path="cancel",
         permission_classes=[CancelBookingPermission],
+    )
+    @extend_schema(
+        request=None,
+        summary="Cancel an existing booking",
+        responses={200: OpenApiResponse(description="Cancelled")},
     )
     def cancel(self, request, pk=None):
         booking = get_object_or_404(Booking.objects.select_related("event_type"), pk=pk)
@@ -98,6 +139,10 @@ class BookingViewSet(viewsets.ModelViewSet):
         methods=["patch"],
         url_path="reschedule",
         permission_classes=[RescheduleBookingPermission],
+    )
+    @extend_schema(
+        summary="Reschedule an existing booking",
+        responses={200: OpenApiResponse(description="Rescheduled")},
     )
     def reschedule(self, request, pk=None):
         booking = get_object_or_404(Booking.objects.select_related("event_type"), pk=pk)
@@ -117,6 +162,8 @@ class BookingIcalView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
+        tags=["Bookings"],
+        summary="Export a booking as an .ics calendar file",
         responses={
             (200, "text/calendar"): OpenApiResponse(
                 response=OpenApiTypes.BINARY,

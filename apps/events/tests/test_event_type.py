@@ -111,7 +111,7 @@ class TestEventTypeViewSet:
         api_client.force_authenticate(user=other_user)
         url = reverse("event-type-detail", args=[event_type.pk])
         response = api_client.patch(url, {"title": "Hacked"})
-        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.status_code == status.HTTP_404_NOT_FOUND
         # Verify the title was NOT changed in the DB
         event_type.refresh_from_db()
         assert event_type.title == "My first event type"
@@ -120,7 +120,7 @@ class TestEventTypeViewSet:
         api_client.force_authenticate(user=other_user)
         url = reverse("event-type-detail", args=[event_type.pk])
         response = api_client.delete(url)
-        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.status_code == status.HTTP_404_NOT_FOUND
         # Verify the record still exists
         assert EventType.objects.filter(pk=event_type.pk).exists()
 
