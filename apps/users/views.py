@@ -1,3 +1,5 @@
+from drf_spectacular.types import OpenApiTypes
+from rest_framework import serializers as drf_serializers
 from rest_framework.generics import RetrieveUpdateAPIView
 from rest_framework.permissions import IsAuthenticated
 from django.contrib.auth import get_user_model
@@ -24,7 +26,12 @@ from .tokens import verify_verification_token, verify_password_reset_token
 from django.core.cache import cache
 from .tasks import send_verification_email, send_password_reset_email
 from .google_client import exchange_code_for_tokens, get_google_auth_url, get_user_info
-from drf_spectacular.utils import OpenApiParameter, extend_schema, OpenApiResponse
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    extend_schema,
+    OpenApiResponse,
+    inline_serializer,
+)
 
 User = get_user_model()
 auth_service = AuthService()
