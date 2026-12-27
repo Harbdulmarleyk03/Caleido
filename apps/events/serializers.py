@@ -8,6 +8,13 @@ class EventTypeSerializer(serializers.ModelSerializer):
         fields = "__all__"
         read_only_fields = ["owner", "slug", "created_at", "updated_at"]
 
+    def validate_duration_minutes(self, value):
+        if not 5 <= value <= 1440:
+            raise serializers.ValidationError(
+                "Duration must be between 5 and 1440 minutes."
+            )
+        return value
+
 
 class EventTypeDetailSerializer(serializers.ModelSerializer):
     class Meta:
@@ -45,6 +52,13 @@ class EventTypeUpdateSerializer(serializers.ModelSerializer):
             "min_notice_hours",
             "max_future_days",
         ]
+
+    def validate_duration_minutes(self, value):
+        if not 5 <= value <= 1440:
+            raise serializers.ValidationError(
+                "Duration must be between 5 and 1440 minutes."
+            )
+        return value
 
 
 class EventTypeListSerializer(serializers.ModelSerializer):

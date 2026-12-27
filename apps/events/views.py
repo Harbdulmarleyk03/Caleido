@@ -82,13 +82,9 @@ class EventTypeViewSet(viewsets.ModelViewSet):
 
     def create(self, request):
         serializer = self.get_serializer(data=request.data)
-        if serializer.is_valid(raise_exception=True):
-            serializer.save(owner=request.user)
-            return Response(
-                {"detail": "Event Type created successfully"},
-                status=status.HTTP_201_CREATED,
-            )
-        return Response(status=status.HTTP_400_BAD_REQUEST)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(owner=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     def list(self, request):
         queryset = self.get_queryset()
