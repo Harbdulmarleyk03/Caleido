@@ -82,6 +82,16 @@ class TestEventTypeViewSet:
         # Verify slug was auto-generated
         assert event_type.slug == "the-obedient-man"
 
+    def test_create_rejects_huge_duration(self, auth_client):
+        url = reverse("event-type-list")
+        data = {
+            "title": "Too long",
+            "duration_minutes": 3_000_000_000,
+            "location_type": "zoom",
+        }
+        response = auth_client.post(url, data)
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
     def test_create_unauthenticated(self, api_client):
         url = reverse("event-type-list")
         response = api_client.post(url, {"title": "test"})
