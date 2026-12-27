@@ -10,7 +10,11 @@
 ![CI](https://github.com/Harbdulmarleyk03/Caleido/actions/workflows/ci.yml/badge.svg)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-**Repo:** [github.com/Harbdulmarleyk03/Caleido](https://github.com/Harbdulmarleyk03/Caleido) · **API Docs:** `/api/docs/` (Swagger) · `/api/redoc/` (ReDoc) · `/api/schema/` (OpenAPI 3.1)
+**Repo:** [github.com/Harbdulmarleyk03/Caleido](https://github.com/Harbdulmarleyk03/Caleido) · 
+**Live Demo:** https://caleido-api.onrender.com •
+**Swagger:** https://caleido-api.onrender.com/api/docs/ •
+**ReDoc:** https://caleido-api.onrender.com/api/redoc/ •
+**Health check:** https://caleido-api.onrender.com/api/v1/health/
 
 ---
 
@@ -121,7 +125,16 @@ pytest --cov --cov-report=term-missing
 ---
 
 ## Screenshots
-swagger screenshot, ERD and CI
+Swagger UI Documentation
+![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20001.png)
+![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20002.png)
+![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20003.png)
+![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20004.png)
+![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20005.png)
+![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20006.png)
+![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20007.png)
+![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20008.png)
+![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20009.png)
 ---
 
 ## 📸 Architecture
@@ -398,7 +411,6 @@ GET    /api/v1/analytics/analytics/?period=
 
 # Health
 GET    /health/
-GET    /health/ready/
 ```
 
 ---
@@ -509,6 +521,3 @@ MIT — see [LICENSE](./LICENSE) for details.
 **Linkedln:** Abdulmalik Adebayo . https://www.linkedin.com/in/abdulmalik-adebayo-54a55323a/
 
 Feel free to open an issue or reach out with questions about the design decisions above.
-
-LinkedIn:
-https://linkedin.com/in/abdulmalik-adebayo

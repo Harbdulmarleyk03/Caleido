@@ -8,7 +8,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # NOTE: testing.py uses SQLite/LocMemCache/memory broker exclusively.
     # These services are not currently consumed by pytest — kept for future
     # integration testing against real Postgres/Redis (e.g. docker-compose verification).
@@ -44,7 +44,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13.3"
+          python-version: "3.13"
           cache: "pip"
           cache-dependency-path: |
             requirements/base.txt
