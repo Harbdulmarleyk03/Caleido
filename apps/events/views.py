@@ -105,16 +105,14 @@ class EventTypeViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def retrieve(self, request, pk=None):
-        queryset = EventType.objects.select_related("owner").all()
-        event_type = get_object_or_404(queryset, pk=pk)
+        event_type = get_object_or_404(self.get_queryset(), pk=pk)
         self.check_object_permissions(request, event_type)
         serializer = self.get_serializer(event_type)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def update(self, request, pk=None, **kwargs):
-        partial = kwargs.pop("partial", False)  # captures partial=True from PATCH
-        queryset = EventType.objects.select_related("owner").all()
-        event_type = get_object_or_404(queryset, pk=pk)
+        partial = kwargs.pop("partial", False)
+        event_type = get_object_or_404(self.get_queryset(), pk=pk)
         self.check_object_permissions(request, event_type)
         serializer = self.get_serializer(event_type, data=request.data, partial=partial)
         if serializer.is_valid(raise_exception=True):
@@ -123,7 +121,7 @@ class EventTypeViewSet(viewsets.ModelViewSet):
         return Response(status=status.HTTP_400_BAD_REQUEST)
 
     def destroy(self, request, pk=None):
-        event_type = get_object_or_404(EventType, pk=pk)
+        event_type = get_object_or_404(self.get_queryset(), pk=pk)
         self.check_object_permissions(request, event_type)
         event_type.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -290,7 +288,7 @@ class SlotListView(APIView):
         slots = SlotCacheService.get_slots(
             event_type_id=event_type_id,
             date=target_date.isoformat(),
-            timezone=owner_timezone,
+            timezone=f"{owner_timezone}|{timezone}",
             generate_slots=compute,
         )
         response = Response({"slots": slots})
