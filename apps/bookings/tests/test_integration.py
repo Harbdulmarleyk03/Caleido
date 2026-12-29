@@ -7,6 +7,32 @@ from django.utils import timezone
 from datetime import timedelta
 from apps.bookings.models import BookingAudit
 from apps.bookings.tokens import generate_cancel_token, generate_reschedule_token
+from apps.events.models import AvailabilityRule
+
+
+@pytest.fixture
+def open_all_week(event_type):
+    # Open every day, all day, so the window checks don't interfere
+    for day in range(7):
+        AvailabilityRule.objects.create(
+            event_type=event_type,
+            day_of_week=day,
+            start_time="00:00:00",
+            end_time="23:59:00",
+        )
+    return event_type
+
+
+@pytest.fixture
+def open_all_week_other(other_event_type):
+    for day in range(7):
+        AvailabilityRule.objects.create(
+            event_type=other_event_type,
+            day_of_week=day,
+            start_time="00:00:00",
+            end_time="23:59:00",
+        )
+    return other_event_type
 
 
 @pytest.fixture
@@ -25,7 +51,7 @@ def other_event_type(other_user):
         buffer_before_min=5,
         buffer_after_min=5,
         min_notice_hours=1,
-        max_future_days=1,
+        max_future_days=60,
         slug="my-first-event-type",
     )
 
@@ -41,7 +67,7 @@ def event_type(owner):
         buffer_before_min=5,
         buffer_after_min=5,
         min_notice_hours=1,
-        max_future_days=1,
+        max_future_days=60,
         slug="my-first-event-type",
     )
 
@@ -57,7 +83,9 @@ def auth_client(api_client, owner):
     return api_client
 
 
-start = timezone.now() + timedelta(days=1)
+start = (timezone.now() + timedelta(days=1)).replace(
+    hour=10, minute=0, second=0, microsecond=0
+)
 end = start + timedelta(minutes=30)
 
 
@@ -113,7 +141,7 @@ class TestBookingIntegration:
         assert response.status_code == 409
 
     def test_non_owner_cannot_cancel_booking(
-        self, auth_client, other_user, other_event_type
+        self, auth_client, other_user, other_event_type, open_all_week_other
     ):
         booking, _ = BookingService.create_booking(
             start_time=start,
@@ -169,7 +197,7 @@ class TestBookingIntegration:
         assert booking.status == "cancelled"
 
     def test_invitee_cancels_with_expired_token(
-        self, api_client, other_user, other_event_type
+        self, api_client, other_user, other_event_type, open_all_week_other
     ):
         booking, _ = BookingService.create_booking(
             start_time=start,
@@ -219,7 +247,9 @@ class TestBookingIntegration:
         response = api_client.patch(url, {"token": str(token_1)}, format="json")
         assert response.status_code == 401
 
-    def test_owner_reschedules_a_free_slot(self, auth_client, owner, event_type):
+    def test_owner_reschedules_a_free_slot(
+        self, auth_client, owner, event_type, open_all_week
+    ):
         booking, _ = BookingService.create_booking(
             start_time=start,
             end_time=end,
@@ -244,7 +274,9 @@ class TestBookingIntegration:
         assert audit is not None
         assert audit.previous_data["status"] == "confirmed"
 
-    def test_owner_reschedules_to_a_taken_slot(self, auth_client, owner, event_type):
+    def test_owner_reschedules_to_a_taken_slot(
+        self, auth_client, owner, event_type, open_all_week
+    ):
         booking, _ = BookingService.create_booking(
             start_time=start,
             end_time=end,
@@ -273,7 +305,7 @@ class TestBookingIntegration:
         assert response.status_code == 409
 
     def test_owner_reschedules_a_cancelled_booking(
-        self, auth_client, owner, event_type
+        self, auth_client, owner, event_type, open_all_week
     ):
         booking, _ = BookingService.create_booking(
             start_time=start,
@@ -311,7 +343,7 @@ class TestBookingIntegration:
         assert response.status_code == 400
 
     def test_invitee_reschedules_with_valid_token(
-        self, api_client, other_user, other_event_type
+        self, api_client, other_user, other_event_type, open_all_week_other
     ):
         booking, _ = BookingService.create_booking(
             start_time=start,
@@ -340,7 +372,7 @@ class TestBookingIntegration:
         assert booking.start_time == start + timedelta(hours=2)
 
     def test_same_slot_as_current_booking(
-        self, api_client, other_user, other_event_type
+        self, api_client, other_user, other_event_type, open_all_week_other
     ):
         booking, _ = BookingService.create_booking(
             start_time=start,
