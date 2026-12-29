@@ -5,6 +5,7 @@ from apps.bookings.serializers import (
     CreateBookingSerializer,
     RescheduleBookingSerializer,
     BookingSerializer,
+    validate_booking_window,
 )
 from rest_framework.response import Response
 from apps.bookings.services import BookingService
@@ -145,13 +146,17 @@ class BookingViewSet(
         responses={200: OpenApiResponse(description="Rescheduled")},
     )
     def reschedule(self, request, pk=None):
-        booking = get_object_or_404(Booking.objects.select_related("event_type"), pk=pk)
+        booking = get_object_or_404(
+            Booking.objects.select_related("event_type__owner"), pk=pk
+        )
         self.check_object_permissions(request, booking)
         serializer = RescheduleBookingSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-        start_time = data["start_time"]
+        start_time = serializer.validated_data["start_time"]
         end_time = start_time + timedelta(minutes=booking.event_type.duration_minutes)
+
+        validate_booking_window(booking.event_type, start_time, end_time)
+
         BookingService.reschedule_booking(
             booking=booking, user=request.user, start_time=start_time, end_time=end_time
         )

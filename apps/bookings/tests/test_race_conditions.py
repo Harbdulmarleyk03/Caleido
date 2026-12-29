@@ -10,6 +10,20 @@ import threading
 from common.exceptions import ConflictError
 from apps.bookings.models import Booking
 from django.conf import settings
+from apps.events.models import AvailabilityRule
+
+
+@pytest.fixture
+def open_all_week(event_type):
+    # Open every day, all day, so the window checks don't interfere
+    for day in range(7):
+        AvailabilityRule.objects.create(
+            event_type=event_type,
+            day_of_week=day,
+            start_time="00:00:00",
+            end_time="23:59:00",
+        )
+    return event_type
 
 
 @pytest.fixture
@@ -39,7 +53,9 @@ future_start = timezone.now() + timedelta(days=1)
 
 class TestRaceConditions:
 
-    def test_precedence_idempotency_key_header(self, event_type, api_client):
+    def test_precedence_idempotency_key_header(
+        self, event_type, api_client, open_all_week
+    ):
         data = {
             "start_time": future_start.isoformat(),
             "event_type": str(event_type.id),
@@ -62,7 +78,9 @@ class TestRaceConditions:
         assert Booking.objects.count() == 1
         assert response1.data["id"] == response2.data["id"]
 
-    def test_idempotency_key_work_as_fallback(self, event_type, api_client):
+    def test_idempotency_key_work_as_fallback(
+        self, event_type, api_client, open_all_week
+    ):
         data = {
             "start_time": future_start.isoformat(),
             "event_type": str(event_type.id),

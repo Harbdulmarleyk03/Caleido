@@ -6,6 +6,20 @@ from apps.users.tests.factories import UserFactory
 from datetime import datetime, timedelta
 from django.utils import timezone
 import pytz
+from apps.events.models import AvailabilityRule
+
+
+@pytest.fixture
+def open_all_week(event_type):
+    # Open every day, all day, so the window checks don't interfere
+    for day in range(7):
+        AvailabilityRule.objects.create(
+            event_type=event_type,
+            day_of_week=day,
+            start_time="00:00:00",
+            end_time="23:59:00",
+        )
+    return event_type
 
 
 @pytest.fixture
@@ -36,7 +50,7 @@ future_start = timezone.now() + timedelta(days=1)
 @pytest.mark.django_db
 class TestCreateBookingView:
 
-    def test_create_booking(self, event_type, api_client):
+    def test_create_booking(self, event_type, api_client, open_all_week):
         data = {
             "start_time": future_start.isoformat(),
             "event_type": str(event_type.id),
@@ -50,7 +64,9 @@ class TestCreateBookingView:
         response = api_client.post(url, data, format="json")
         assert response.status_code == 201
 
-    def test_duplicate_idempotency_key(self, event_type, owner, api_client):
+    def test_duplicate_idempotency_key(
+        self, event_type, owner, api_client, open_all_week
+    ):
         BookingService.create_booking(
             start_time=start,
             end_time=end,
@@ -77,7 +93,7 @@ class TestCreateBookingView:
         assert response.status_code == 200
         assert "id" in response.data
 
-    def test_conflicting_slots(self, event_type, owner, api_client):
+    def test_conflicting_slots(self, event_type, owner, api_client, open_all_week):
         base_start = timezone.now() + timedelta(days=1)
         base_end = base_start + timedelta(minutes=30)
 

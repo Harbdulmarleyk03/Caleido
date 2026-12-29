@@ -2,6 +2,7 @@ from django.db import IntegrityError, models, transaction
 from common.models import AbstractBaseModel
 from apps.users.models import User
 from apps.events.services.slug_service import SlugService
+from django.core.validators import MinValueValidator, MaxValueValidator
 
 
 class EventType(AbstractBaseModel):
@@ -32,7 +33,9 @@ class EventType(AbstractBaseModel):
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=100)
     description = models.TextField(blank=True, null=True)
-    duration_minutes = models.PositiveIntegerField()
+    duration_minutes = models.PositiveIntegerField(
+        validators=[MinValueValidator(5), MaxValueValidator(1440)]
+    )
     color = models.CharField(max_length=7, default="#0069FF")
     location_type = models.CharField(max_length=30, choices=LOCATION_CHOICES)
     location_value = models.TextField(blank=True, null=True)
