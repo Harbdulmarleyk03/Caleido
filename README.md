@@ -22,7 +22,7 @@ The project focuses on the parts that are hard to get right: preventing double b
 | **Swagger UI (start here)** | https://caleido.onrender.com/api/docs/ |
 | ReDoc | https://caleido.onrender.com/api/redoc/ |
 | Health check | https://caleido.onrender.com/api/v1/health/ |
-| **Demo video (about 14 minutes)** | <VIDEO_LINK> |
+| **Demo video (about 14 minutes)** | https://drive.google.com/file/d/13zJ6HgBBBwLALdHLSfMAHDDw3YC1cRHM/view?usp=drive_link |
 | Source code | https://github.com/Harbdulmarleyk03/Caleido |
 
 > The live API runs on Render's free tier. If it has been idle, the first request can take about a minute. Open the health check link first to wake it up.
