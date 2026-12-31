@@ -1,6 +1,8 @@
 # Caleido
 
-**A production-grade scheduling platform inspired by Calendly, built with Django REST Framework.**
+**A Calendly-style scheduling API built with Django REST Framework.** Hosts define event types and weekly availability, and invitees book open slots through a public endpoint.
+
+The project focuses on the parts that are hard to get right: preventing double bookings, timezone-correct slot generation, idempotent writes, and keeping cached slot data honest.
 
 ![Django](https://img.shields.io/badge/Django-5.2-092E20?logo=django)
 ![DRF](https://img.shields.io/badge/DRF-3.x-red)
@@ -10,122 +12,219 @@
 ![CI](https://github.com/Harbdulmarleyk03/Caleido/actions/workflows/ci.yml/badge.svg)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-**Repo:** [github.com/Harbdulmarleyk03/Caleido](https://github.com/Harbdulmarleyk03/Caleido) · 
-**Live Demo:** https://caleido-api.onrender.com •
-**Swagger:** https://caleido-api.onrender.com/api/docs/ •
-**ReDoc:** https://caleido-api.onrender.com/api/redoc/ •
-**Health check:** https://caleido-api.onrender.com/api/v1/health/
+---
+
+## Links
+
+| Resource | Link |
+|---|---|
+| **Live API** | https://caleido.onrender.com |
+| **Swagger UI (start here)** | https://caleido.onrender.com/api/docs/ |
+| ReDoc | https://caleido.onrender.com/api/redoc/ |
+| Health check | https://caleido.onrender.com/api/v1/health/ |
+| **Demo video (about 14 minutes)** | <VIDEO_LINK> |
+| Source code | https://github.com/Harbdulmarleyk03/Caleido |
+
+> The live API runs on Render's free tier. If it has been idle, the first request can take about a minute. Open the health check link first to wake it up.
 
 ---
 
-## 🚀 Highlights
+## Demo account
 
-- Race-condition-safe booking creation (`SELECT FOR UPDATE` + idempotency keys) — verified under real concurrent threads
-- Pure-Python, DST-safe slot engine with zero ORM calls — fully unit-testable in isolation
-- Async email + ETA-scheduled reminders via Celery, auto-revoked/rescheduled on cancel/reschedule
-- Redis-backed caching and idempotency store, invalidated by signals — not left to expire stale
-- 182+ tests, ≥80% coverage gate enforced in CI
-- Dockerized (multi-stage, non-root), full GitHub Actions pipeline: lint → format → test → coverage → build
+Use this account on the live site. It's a normal user, not an admin.
 
----
+- **Email:** `demo@example.com`
+- **Password:** `Demo@1990`
 
-## 📖 Overview
-
-Caleido lets a host define availability, publish bookable event types, and let invitees pick an open slot — without back-and-forth emails. It demonstrates production backend engineering challenges including concurrency control, asynchronous processing, API design, timezone-correct slot generation, idempotent writes, and caching that stays consistent when the underlying data changes.
-
-**Who it's for:** solo hosts and small teams wanting a self-hosted Calendly alternative — and, from a portfolio standpoint, a demonstration of designing and hardening a non-trivial Django REST API end to end.
+You can register your own account too, but emails on the live site are sent through Resend, which only delivers to verified addresses until a sending domain is set up. A new account may never receive its verification email. The demo account is already verified.
 
 ---
 
-## Why I Built This
+## Test the live API in 10 minutes
 
-Most scheduling platforms appear simple until you need to solve problems like:
+Do these steps in order on https://caleido.onrender.com/api/docs/. Each step uses a result from the step before it.
 
-- Preventing double bookings
-- Handling daylight-saving time correctly
-- Sending reminders reliably
-- Keeping caches consistent
-- Supporting idempotent retries
+**Before you start:** each booking needs a new `idempotency_key`. Reusing a key returns the old booking instead of creating a new one. The examples use a Friday, `2027-01-08`. If that date is in the past when you test, use the next Friday and change the date in the examples.
 
-I built Caleido to explore these production backend challenges rather than simply recreating Calendly's interface.
+1. **Log in.** Open `POST /api/v1/auth/login/`, click **Try it out**, and send:
+   ```json
+   { "email": "demo@example.com", "password": "Demo@1990" }
+   ```
+   Expect `200` with `access` and `refresh` values.
+
+2. **Authorize.** Click **Authorize** at the top of the page. Paste only the `access` value, click **Authorize**, then **Close**. Protected endpoints now show a closed padlock.
+
+3. **Create an event type.** Open `POST /api/v1/events/event-types/`:
+   ```json
+   {
+     "title": "Intro call",
+     "duration_minutes": 30,
+     "location_type": "zoom",
+     "min_notice_hours": 1,
+     "max_future_days": 60
+   }
+   ```
+   Expect `201`. Copy the `id` from the response.
+
+4. **Add availability.** Open `POST /api/v1/events/event-types/{id}/availability/`, replace `{id}` with your event type's `id`, and send:
+   ```json
+   { "day_of_week": 4, "start_time": "09:00:00", "end_time": "16:00:00" }
+   ```
+   Expect `201`. `day_of_week` runs from `0` (Monday) to `6` (Sunday), so `4` is Friday.
+
+5. **Check slots.** Open `GET /api/v1/events/event-types/{id}/slots/`, set `date` to `2027-01-08` and `timezone` to `Africa/Lagos`. Expect `200` with a `slots` list.
+
+6. **Book a slot.** Open `POST /api/v1/bookings/`:
+   ```json
+   {
+     "event_type": "<event type id>",
+     "start_time": "2027-01-08T09:00:00Z",
+     "invitee_name": "Ada Example",
+     "invitee_email": "ada@example.com",
+     "invitee_timezone": "Africa/Lagos",
+     "invitee_notes": "",
+     "idempotency_key": "test-001"
+   }
+   ```
+   Expect `201` with an `id`. Copy the booking `id`. `09:00Z` is 10:00 in Lagos.
+
+7. **Check idempotency.** Send the same request again without changes. Expect `200` with the same `id`. No second booking is created.
+
+8. **Check conflicts.** Change `start_time` to `2027-01-08T09:15:00Z` and `idempotency_key` to `test-002`. Expect `409` with "The slot is already taken."
+
+9. **Check availability.** Change `start_time` to `2027-01-08T06:00:00Z` and `idempotency_key` to `test-003`. Expect `400` with "This time is outside the available hours."
+
+10. **Reschedule.** Open `PATCH /api/v1/bookings/{id}/reschedule/` with your booking `id` and send:
+    ```json
+    { "start_time": "2027-01-15T10:00:00Z" }
+    ```
+    Expect `200` with `{"status": "Rescheduled"}`.
+
+11. **Cancel.** Open `PATCH /api/v1/bookings/{id}/cancel/`. Expect `200` with `{"status": "Cancelled"}`.
+
+12. **Log out.** Open `POST /api/v1/auth/logout/` and send `{"refresh": "<refresh value from step 1>"}`. Expect success. Send the same request again. It should be rejected, because the refresh token is now blacklisted.
 
 ---
 
-## Quick Start
+## Booking rules
 
-### Prerequisites
+These are enforced on both booking creation and rescheduling.
 
-- Python 3.13+
-- Docker & Docker Compose (recommended path)
-- PostgreSQL 16+ and Redis 7+ (only if running without Docker)
+| Rule | Behaviour |
+|---|---|
+| Timezones | Availability is set in the **event owner's** timezone. The `timezone` parameter on slots only changes how times are displayed. |
+| Weekly rules | A booking must fit inside one of the owner's windows for that weekday, and must end on the same local day. |
+| Date overrides | One override per date. `is_unavailable: true` blocks the whole day (send `custom_start` and `custom_end` as `null`). Otherwise the override sets custom hours for that date and replaces the weekly rule for that day. |
+| Minimum notice | A booking can't start sooner than `min_notice_hours` from now. |
+| Maximum future | A booking can't start later than `max_future_days` from now. |
+| Conflicts | An overlap with a confirmed booking on the same event type returns `409`. Cancelled bookings don't block a slot. |
+| Idempotency | Sending the same `idempotency_key` returns the original booking with `200`. Use a new key for each new booking. |
+| Ownership | Other users' event types and bookings return `404`. |
+| Slot cache | Slot lists are cached for 60 seconds. A new booking can take up to a minute to disappear from the list. |
 
-### Option A — Docker (recommended)
+---
+
+## Endpoints
+
+Everything under `/api/v1/events/` and `/api/v1/bookings/`, except booking creation, requires a token. Swagger groups the endpoints by Auth, Users, Event Types, and Bookings.
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| POST | `/api/v1/auth/register/` | No | Creates an unverified account |
+| GET | `/api/v1/auth/verify-email/?token=` | No | Verifies an email token |
+| POST | `/api/v1/auth/verify-email/resend/` | No | Rate-limited per email |
+| POST | `/api/v1/auth/login/` | No | Returns `access` and `refresh` |
+| POST | `/api/v1/auth/logout/` | Yes | Body: `{"refresh": "..."}` |
+| POST | `/api/v1/events/event-types/` | Yes | Creates an event type |
+| GET | `/api/v1/events/event-types/` | Yes | Your event types (`?is_active=true` filters) |
+| GET, PATCH, DELETE | `/api/v1/events/event-types/{id}/` | Yes | Owner only |
+| GET, POST | `/api/v1/events/event-types/{id}/availability/` | Yes | Weekly rules |
+| GET, DELETE | `/api/v1/events/event-types/{id}/availability/{pk}/` | Yes | One rule |
+| GET, POST | `/api/v1/events/event-types/{id}/date-override/` | Yes | Date overrides |
+| GET, DELETE | `/api/v1/events/event-types/{id}/date-override/{pk}/` | Yes | One override |
+| GET | `/api/v1/events/event-types/{id}/slots/?date=&timezone=` | No | Available slots for one day |
+| POST | `/api/v1/bookings/` | No | Creates a booking. Send `Idempotency-Key` as a header or in the body. |
+| GET | `/api/v1/bookings/` | Yes | Your bookings. Filters: `status`, `event_type_id`, `start_time_after`, `start_time_before` |
+| GET | `/api/v1/bookings/{id}/` | Yes | Owner only |
+| PATCH | `/api/v1/bookings/{id}/reschedule/` | Yes | Body: `{"start_time": "..."}` |
+| PATCH | `/api/v1/bookings/{id}/cancel/` | Yes | Cancels the booking |
+| GET | `/api/v1/health/` | No | Health check |
+
+Password reset, token refresh, change password, `/me/`, and Google sign-in are in the Auth and Users groups of Swagger.
+
+---
+
+## Troubleshooting
+
+| What you see | Cause | Fix |
+|---|---|---|
+| `401` "Authentication credentials were not provided" | No token on a protected endpoint | Log in, then **Authorize** with the `access` value |
+| `401` "Given token not valid for any token type" | Access token expired (about 15 minutes) | Log in again and re-authorize |
+| `401` on a public endpoint | An old token is still being sent | **Authorize** → **Logout**, then retry |
+| `404` on event type endpoints | Wrong path | Event type routes start with `/api/v1/events/`. Use the path Swagger shows. |
+| `404` on a record you just created | Logged in as a different account | Log in as the owner |
+| `400` "not a valid timezone" with `New York/America` | Timezones use `Region/City` order | Use `America/New_York` |
+| `400` "Time has wrong format" on `custom_start` or `custom_end` | Text or an empty string was sent | Send `null` for unavailable overrides |
+| `400` JSON parse error | Stray characters in the request body | Retype the body as plain JSON |
+| `400` "An override already exists for this date." | One override per date | Choose another date or delete the existing override |
+| Slots return `[]` | No rule for that weekday, or a cached empty result | Check `day_of_week` (0 is Monday). Wait 60 seconds. |
+| "This time is outside the available hours." | The time is outside the owner's window, in the owner's timezone | Convert to the owner's timezone (Lagos is UTC+1) |
+| "This date is unavailable." | An unavailable override exists for that date | Choose another date |
+| "beyond the allowed booking window." | Start is later than `max_future_days` | Choose an earlier date |
+| "inside the minimum notice period." | Start is sooner than `min_notice_hours` | Choose a later time |
+| Booking returns an old `id` | The same `idempotency_key` was reused | Use a new key |
+| A booked slot still appears in `/slots/` | 60-second cache | Wait a minute |
+| "Failed to fetch" in Swagger on a local server | The docs page isn't served from the same address as the API | Open the docs by typing the address in the browser |
+| Live site takes about a minute to respond | Free hosting wakes up after inactivity | Wait, then retry |
+| `429 Too Many Requests` | Rate limit reached | Wait a minute |
+
+---
+
+## Run it locally
+
+Local setup is optional. The live API is enough to test everything above.
+
+**Prerequisites:** Python 3.13 and Git. Redis is needed for background tasks.
 
 ```bash
-# 1. Clone the repo
 git clone https://github.com/Harbdulmarleyk03/Caleido.git
 cd Caleido
 
-# 2. Configure environment
-cp .env.example .env
-# edit .env: SECRET_KEY, DATABASE_URL, REDIS_URL, GOOGLE_OAUTH_*, EMAIL_*, SENTRY_DSN (optional)
-
-# 3. Build and start everything (web, worker, beat, postgres, redis, flower)
-docker-compose up --build
-
-# 4. Run migrations (in a second terminal, if not run automatically by entrypoint)
-docker-compose exec web python manage.py migrate
-
-# 5. Create a superuser
-docker-compose exec web python manage.py createsuperuser
-```
-
-The API is now available at `http://localhost:8000/`, Swagger UI at `http://localhost:8000/api/docs/`, and Flower (Celery monitoring) at `http://localhost:5555/`.
-
-### Option B — Local virtualenv
-
-```bash
-# 1. Clone and enter the repo
-git clone https://github.com/Harbdulmarleyk03/Caleido.git
-cd Caleido
-
-# 2. Create and activate a virtual environment
+# Create and activate a virtual environment
 python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+source venv/bin/activate              # Git Bash on Windows: source venv/Scripts/activate
+# PowerShell on Windows: .\venv\Scripts\Activate.ps1
 
-# 3. Install dependencies
-pip install -r requirements/base.txt
-pip install -r requirements/development.txt
-
-# 4. Configure environment
-cp .env.example .env
-# edit .env with your local Postgres/Redis credentials
-
-# 5. Start Postgres and Redis locally (must already be installed/running)
-
-# 6. Run migrations and create a superuser
+python -m pip install -r requirements/development.txt
+cp .env.example .env                  # Windows: copy .env.example .env
 python manage.py migrate
-python manage.py createsuperuser
-
-# 7. Run the development server
 python manage.py runserver
-
-# 8. In separate terminals, start Celery worker and beat
-celery -A config worker -l info
-celery -A config beat -l info
 ```
 
-### Running the test suite
+Open http://127.0.0.1:8000/api/docs/ by typing the address into your browser. Don't open a saved HTML file, because the docs must load from the same server as the API.
+
+**Email locally:** development uses the console backend, so verification links and notifications print in the terminal instead of being sent.
+
+**Background tasks locally (optional):** booking confirmations and reminders are sent by a Celery worker. Start Redis, then run this in a second terminal with the virtual environment active:
 
 ```bash
-pytest
-pytest --cov --cov-report=term-missing
+celery -A config worker -l info
 ```
+
+**Tests:**
+
+```bash
+python -m pytest -q
+```
+
+The concurrency test needs PostgreSQL, so it's skipped on SQLite and runs in CI.
 
 ---
 
 ## Screenshots
-Swagger UI Documentation
+
+Swagger UI documentation:
+
 ![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20001.png)
 ![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20002.png)
 ![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20003.png)
@@ -135,389 +234,77 @@ Swagger UI Documentation
 ![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20007.png)
 ![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20008.png)
 ![Swagger UI](https://github.com/Harbdulmarleyk03/Caleido/blob/main/display/display%20009.png)
+
 ---
 
-## 📸 Architecture
+## Architecture
 
 ```mermaid
 flowchart TD
     Client["Client / Browser"] -->|HTTPS| API["Django API (DRF)"]
-
     API --> DB[("PostgreSQL<br/>primary data")]
-    API --> Cache[("Redis<br/>cache + idempotency")]
-    API -->|enqueue| Broker[("Redis<br/>broker")]
-    Broker --> Worker["Celery Worker"]
-    Worker --> Email["Email Service<br/>confirmation / cancellation / reminders"]
-    API --> Sentry["Sentry<br/>errors + traces"]
-    API --> Docs["OpenAPI schema<br/>Swagger / ReDoc"]
-    Worker -.->|revoke / reschedule ETA tasks| Broker
-
-    subgraph "Django Application"
-        API
-    end
+    API --> Cache[("Redis<br/>cache and idempotency")]
+    API -->|enqueue| Broker[("Redis<br/>Celery broker")]
+    Broker --> Worker["Celery worker<br/>emails and reminders"]
 ```
 
-**Booking creation flow:** invitee `POST`s with an `Idempotency-Key` → `BookingService` takes `SELECT FOR UPDATE` on the slot window and checks Redis (DB fallback) for duplicates → on commit, Celery sends confirmation emails and schedules 24h/1h reminders by ETA → a signal invalidates the cached slot list so subsequent lookups reflect the booking immediately. Cancelling or rescheduling later revokes pending reminder tasks and, on reschedule, schedules fresh ones.
+**Booking creation:** the request is checked against availability, notice, and window rules. Then, inside a database transaction with `select_for_update`, the conflict check runs and the booking is saved. Email and reminder tasks are queued only after the transaction commits.
 
 ---
 
-## ✨ Features
+## Design decisions
 
-### Authentication
-- JWT authentication (access + refresh, rotation, blacklisting)
-- Google OAuth login (manual HTTP flow)
-- Email verification via signed, expiring links
-- Password reset with session/token invalidation on confirm
-- Soft delete with PII anonymisation
-
-### Scheduling
-- Event type CRUD with per-action serializers and ownership permissions
-- Weekly availability rules with overlap validation
-- Date-specific overrides (block a day / custom hours for one date)
-- Pure-Python, DST-safe slot engine — zero ORM calls, fully unit-testable
-
-### Booking
-- Booking creation with `SELECT FOR UPDATE` + idempotency keys to prevent double-booking
-- Cancellation via JWT **or** signed one-time token (invitees don't need an account)
-- Reschedule with atomic slot release and audit snapshot
-- Async confirmation/cancellation/reschedule emails via Celery
-- ETA-scheduled reminders (24h / 1h before start), auto-revoked and rescheduled on cancel/reschedule
-- iCal (`.ics`) export per booking
-
-### Performance
-- Redis-backed slot and analytics caching with signal-based invalidation
-- Redis-backed idempotency store with DB fallback
-- N+1 elimination via `select_related` / `prefetch_related`, verified with django-silk
-- Cursor pagination across all list endpoints
-
-### Reliability
-- Liveness and readiness health checks (DB, Redis, Celery)
-- Dockerized (multi-stage, non-root) with docker-compose for web/worker/beat/postgres/redis
-- GitHub Actions CI: lint → format check → test → coverage gate → Docker build
-- Sentry integration with PII scrubbing
-- Full OpenAPI 3.1 schema via drf-spectacular, Swagger UI, and ReDoc
+- **UUID primary keys.** IDs don't reveal booking volume, and they're safe to put in links.
+- **JWT authentication.** Access tokens are short-lived. Refresh tokens rotate and are blacklisted on logout.
+- **Pure-Python slot engine.** Slot generation takes rules, overrides, and bookings as inputs and returns windows. It makes no database calls, so it's easy to test.
+- **Concurrency control.** Conflict checks run inside a transaction with a row lock, so two requests can't both book the same time.
+- **Idempotency keys.** Retried booking requests return the original booking instead of creating a duplicate.
+- **Ownership at the query level.** Querysets filter by the logged-in owner, and nested resources look up the parent under that owner. A user can't reach another user's data by guessing an ID.
+- **Cached slot lists.** Slots are cached for 60 seconds, so the response can lag a new booking by up to a minute.
 
 ---
 
-## 🛠 Tech Stack
-
-**Backend**
-| Technology | Why |
-|---|---|
-| Python 3.13 | Base language |
-| Django 5.2 | Mature, batteries-included framework; strong ORM for a relational booking domain |
-| Django REST Framework | Serializers, viewsets, and permission classes map cleanly onto a resource-oriented API |
-| Simple JWT | Stateless auth with rotation and blacklisting for logout/soft-delete flows |
-| Celery | Decouples email sending and reminder scheduling from the request/response cycle |
-
-**Database**
-| Technology | Why |
-|---|---|
-| PostgreSQL | Relational integrity for bookings/availability; `SELECT FOR UPDATE` support for concurrency control |
-| Redis | Cache store, Celery broker, and idempotency key store — one service, three roles |
-| SQLite | Fast, isolated database for the test suite |
-
-**Infrastructure**
-| Technology | Why |
-|---|---|
-| Docker / docker-compose | Reproducible local environment matching production topology (web, worker, beat, db, redis) |
-| Flower | Real-time visibility into Celery task state during development |
-| Gunicorn | Production-grade WSGI server behind the Django app |
-
-**Testing**
-| Technology | Why |
-|---|---|
-| pytest / pytest-django | Fast, fixture-driven tests over Django's default test runner |
-| Factory Boy | Declarative, composable test data instead of repetitive fixtures |
-| django-silk | Query profiling used to verify N+1 fixes during development |
-| coverage.py | Enforces an ≥80% coverage gate in CI |
-
-**Monitoring**
-| Technology | Why |
-|---|---|
-| Sentry | Production error visibility with performance traces and PII scrubbing |
-| GitHub Actions | Free, tightly integrated CI; gates merges on lint, format, tests, and coverage |
-| Health check endpoints | Liveness/readiness signals for DB, Redis, and Celery, ready for uptime monitoring |
-
-**Developer Tools**
-| Technology | Why |
-|---|---|
-| ruff | Fast linting, single tool replacing several older linters |
-| black | Deterministic formatting, removes style debate from code review |
-| django-environ | Typed, `.env`-driven settings across dev/test/prod |
-| drf-spectacular | Generates a correct OpenAPI 3.1 schema straight from serializers/views — no hand-maintained YAML |
-
----
-
-## 🗄 Database Design
-
-```mermaid
-erDiagram
-    USER ||--o{ EVENT_TYPE : owns
-    USER ||--o{ BOOKING : "makes (as host)"
-    EVENT_TYPE ||--o{ AVAILABILITY_RULE : has
-    EVENT_TYPE ||--o{ DATE_OVERRIDE : has
-    EVENT_TYPE ||--o{ BOOKING : "booked via"
-
-    USER {
-        uuid id PK
-        string email
-        string timezone
-        boolean is_verified
-        boolean is_active
-    }
-    EVENT_TYPE {
-        uuid id PK
-        uuid owner_id FK
-        string title
-        int duration_minutes
-        int buffer_minutes
-        int min_notice_minutes
-        int max_future_days
-    }
-    AVAILABILITY_RULE {
-        uuid id PK
-        uuid event_type_id FK
-        int day_of_week
-        time start_time
-        time end_time
-    }
-    DATE_OVERRIDE {
-        uuid id PK
-        uuid event_type_id FK
-        date specific_date
-        boolean is_unavailable
-        time custom_start
-        time custom_end
-    }
-    BOOKING {
-        uuid id PK
-        uuid event_type_id FK
-        string invitee_name
-        string invitee_email
-        datetime start_time
-        datetime end_time
-        string status
-        string idempotency_key
-    }
-```
-
-- **User** — custom model, UUID primary key, holds timezone/locale for correct slot rendering
-- **EventType** — a bookable "meeting kind" (duration, buffer times, location, min notice, max future window) owned by a User
-- **AvailabilityRule** — recurring weekly windows (day-of-week + start/end time) per EventType
-- **DateOverride** — one-off exceptions to the weekly rules
-- **Booking** — a confirmed/cancelled/rescheduled reservation against an EventType at a specific time window, holding invitee details and an idempotency key
-
-All models inherit an `AbstractBaseModel` (UUID primary key, `created_at`/`updated_at`, sane `Meta.ordering`).
-
----
-
-## 📁 Project Structure
-
-```config/
-├── settings/
-│   ├── base.py              # Shared configuration and environment settings
-│   ├── development.py       # Development configuration
-│   ├── docker.py            # Docker-specific configuration
-│   ├── production.py        # Production configuration
-│   └── testing.py           # Test configuration
-├── celery.py                # Celery application setup
-└── urls.py                  # Root URLs, OpenAPI schema and documentation
-
-common/
-├── exceptions.py            # Standardized API exception handling
-├── models.py                # Abstract base models (UUID, timestamps)
-├── pagination.py            # Cursor pagination
-├── permissions.py           # Custom DRF permissions
-├── serializers.py           # Shared serializer fields and mixins
-└── throttles.py             # API rate limiting
-
-apps/
-├── users/                   # Authentication and user management
-├── events/                  # Event types, availability, and slot generation
-├── bookings/                # Booking lifecycle and scheduling
-├── analytics/               # Booking analytics and reporting
-├── health/                  # Health and readiness endpoints
-├── teams/                   # Team scheduling *(planned)*
-└── payments/                # Payment integration *(planned)*
-
-requirements/
-├── base.txt                 # Shared dependencies
-├── development.txt          # Development tools
-└── production.txt           # Production dependencies
-
-.github/
-└── workflows/
-    └── ci.yml               # CI pipeline
-
-docker-compose.yml           # Docker services
-Dockerfile                   # Application image
-entrypoint.sh                # Container startup script
-```
-
-Each Django app follows the same internal shape where relevant: `models.py`, `serializers.py`, `views.py`, `services.py` (business logic, kept out of views), `signals.py` (cache invalidation), and `tests/` (never the Django-default `tests.py`, to avoid pytest discovery gaps).
-
----
-
-## 📚 API Documentation
-
-Interactive docs are generated straight from the codebase — nothing hand-written to go stale:
-
-- **Swagger UI:** `GET /api/docs/`
-- **ReDoc:** `GET /api/redoc/`
-- **Raw schema (OpenAPI 3.1):** `GET /api/schema/`
-
-Full endpoint list:
-
-```
-# Auth
-POST   /api/v1/auth/register/
-POST   /api/v1/auth/login/
-POST   /api/v1/auth/token/refresh/
-POST   /api/v1/auth/logout/
-POST   /api/v1/auth/logout-all/
-GET    /api/v1/auth/verify-email/?token=
-POST   /api/v1/auth/verify-email/resend/
-POST   /api/v1/auth/password-reset/
-POST   /api/v1/auth/password-reset/confirm/
-GET    /api/v1/auth/google/
-GET    /api/v1/auth/google/callback/
-
-# Users
-GET    /api/v1/users/me/
-PATCH  /api/v1/users/me/
-PATCH  /api/v1/users/me/password/
-DELETE /api/v1/users/me/
-
-# Events
-GET/POST         /api/v1/event-types/
-GET/PATCH/DELETE /api/v1/event-types/{id}/
-GET/POST         /api/v1/event-types/{id}/availability/
-GET/DELETE       /api/v1/event-types/{id}/availability/{pk}/
-GET/POST         /api/v1/event-types/{id}/date-override/
-GET/DELETE       /api/v1/event-types/{id}/date-override/{pk}/
-GET              /api/v1/event-types/{id}/slots/?date=YYYY-MM-DD&timezone=Africa/Lagos
-
-# Bookings
-POST   /api/v1/bookings/                 — public (AllowAny)
-GET    /api/v1/bookings/                 — authenticated, paginated
-GET    /api/v1/bookings/{id}/            — authenticated
-PATCH  /api/v1/bookings/{id}/cancel/
-PATCH  /api/v1/bookings/{id}/reschedule/
-GET    /api/v1/bookings/{id}/ical/
-
-# Analytics
-GET    /api/v1/analytics/analytics/?period=
-
-# Health
-GET    /health/
-```
-
----
-
-## 🧪 Testing
+## Testing
 
 ```bash
-pytest
-pytest --cov --cov-report=term-missing
+python -m pytest -q
 ```
 
-- **182+ tests** across auth, event/availability/override CRUD, slot generation (including DST edge cases), booking concurrency, idempotency, cancellation/reschedule, pagination, caching, and iCal export
-- Concurrency tested with real threading — two simultaneous booking attempts against the same slot → one `201`, one `409`
-- Coverage gate enforced at **≥80%** in CI
+The suite covers authentication, event types, availability and date overrides, slot generation, booking validation, conflicts, idempotency, cancellation, and rescheduling. Continuous integration runs the same checks on every pull request.
 
 ---
 
-## 🚀 CI/CD
+## Known limitations
 
-```mermaid
-graph LR
-A[Push] --> B[Lint]
-B --> C[Format Check]
-C --> D[Test Suite]
-D --> E[Coverage Gate]
-E --> F[Docker Build]
+- **Background tasks on the live site.** The free hosting plan doesn't run a Celery worker, so confirmation emails and reminders are not active on the live site. The health check reports Redis and Celery as errors for that reason. Booking, rescheduling, and cancelling still work.
+- **Email on the live site.** Emails go through Resend. Until a sending domain is verified, only the account owner's address receives messages.
+- **Google sign-in.** The flow is implemented, but it needs a Google Cloud OAuth client ID and secret, and its callback needs a browser redirect. It can't be fully tested in Swagger.
+- **Teams.** Team membership isn't validated yet.
+- **Payments.** Not implemented.
+- **Recurring events and multi-host scheduling.** Not implemented.
+- **Slot freshness.** Slot lists can be up to 60 seconds behind a new booking.
+
+---
+
+## Tech stack
+
+Python 3.13 · Django 5.2 · Django REST Framework · Simple JWT · PostgreSQL · Redis · Celery · drf-spectacular (OpenAPI) · pytest · ruff · black
+
+## Project layout
+
 ```
-
-Any failing stage blocks the merge — the pipeline has caught real regressions during development, including missing serializer modules and formatting drift.
-
----
-
-## ⚖ Design Decisions
-
-- **UUID primary keys everywhere** — avoids leaking sequential IDs (booking counts, growth rate) through the API, and makes IDs safe to expose in signed cancel/reschedule links
-- **JWT over session auth** — the API serves a decoupled frontend and, eventually, third-party integrations; stateless tokens avoid sticky-session concerns
-- **Pure-Python slot engine with zero ORM calls** — slot generation (rules + overrides + existing bookings → available windows) is trivially unit-testable against fixed inputs, including DST transitions, without touching the database
-- **`SELECT FOR UPDATE` + idempotency keys for booking creation** — the correctness-critical section (two people racing for the same slot) is protected at the database level, not just in application code
-- **Soft delete over hard delete** — accounts are anonymised and deactivated rather than removed, preserving referential integrity for historical bookings
-- **Redis idempotency store with DB fallback** — fast path in Redis (24h TTL) with a database check as a safety net, rather than a single point of failure for a correctness guarantee
-- **Cursor pagination over offset pagination** — offset pagination breaks under concurrent writes (skipped/duplicated rows as bookings are created); cursor pagination on `created_at` stays stable
-- **Polling-based slot refresh instead of WebSockets** — simpler to build and reason about; acceptable because a 60-second cache window doesn't meaningfully hurt UX given how rare slot contention is
-- **Manual Google OAuth flow instead of `django-allauth`** — more code to write, but avoids a large, opinionated dependency for what is currently a single provider
-
----
-
-## 🔐 Security
-
-- JWT access/refresh with rotation and blacklisting on logout and password reset
-- Passwords hashed via Django's PBKDF2 hasher; custom validators enforce uppercase + digit
-- Signed, time-limited tokens (`django.core.signing`) for email verification, password reset, and invitee cancel/reschedule links
-- Rate limiting: `AnonRateThrottle` (10/min), `UserRateThrottle` (100/min); resend-verification cooldown via cache
-- CORS restricted to configured origins; no user enumeration on password reset/resend-verification
-- Django's built-in CSRF, SQL injection, and XSS protections via the ORM and templating layer
-- `SECURE_*` settings (HSTS, secure cookies, etc.) enabled in production
-
----
-
-## ⚡ Performance
-
-- `select_related` / `prefetch_related` eliminate N+1 queries — verified with django-silk
-- Redis caching of slot lists (60s TTL) and analytics aggregations (5min TTL), invalidated via signals on write
-- Cursor pagination on all list endpoints — constant query cost regardless of offset
-- `Cache-Control: public, max-age=60` on slot responses so intermediate caches/CDNs can help too
-- Idempotency checks hit Redis first, falling back to a DB query only when necessary
-
----
-
-## 📈 Scaling Considerations
-
-- **Single-provider OAuth (Google only)** — additional providers (Apple, Microsoft) would follow the same manual-flow pattern
-- **No multi-tenancy yet** — one owner per event type; team/agency scheduling would need a tenancy layer above the current models
-- **No recurring bookings** — each booking is a single occurrence today; recurrence would extend the slot engine rather than replace it
-- **Payments not wired in** — Stripe was scoped but not implemented in this phase
-- **Reminder durability** — ETA-scheduled Celery tasks assume the broker retains scheduled tasks across restarts; not yet tested against a Redis eviction/failure scenario, and a next iteration would add a periodic reconciliation job
-
----
-
-## 🔮 Future Improvements
-
-- OAuth for additional providers (Apple, Microsoft)
-- Recurring event types and bookings
-- Team scheduling (round-robin / collective assignment across multiple hosts)
-- Stripe integration for paid event types
-- WebSocket-based live slot updates instead of polling
-- Multi-tenancy for agencies managing multiple hosts
-- An analytics dashboard (currently API-only)
-- Prometheus/Grafana metrics alongside existing Sentry error tracking
-
----
-
-## 💡 Lessons Learned
-
-Building Caleido reinforced several production engineering principles:
-
-- Correctness under concurrency is harder than CRUD.
-- Cache invalidation deserves deliberate design.
-- API documentation should evolve with implementation.
-- CI catches regressions earlier than manual testing.
+config/            settings (base, development, production, testing), URLs, Celery app
+apps/users/        authentication, profile, email verification, password reset
+apps/events/       event types, availability, date overrides, slot engine
+apps/bookings/     booking lifecycle, validation, reminders, tokens
+apps/health/       health check
+apps/analytics/    analytics endpoints
+common/            shared exceptions, pagination, permissions, throttles
+requirements/      base, development, and production dependencies
+```
 
 ## License
 
-MIT — see [LICENSE](./LICENSE) for details.
+MIT. See [LICENSE](./LICENSE).
 
-## Contact
-
-**Author:** Harbdulmarleyk03 · [github.com/Harbdulmarleyk03](https://github.com/Harbdulmarleyk03)
-**Linkedln:** Abdulmalik Adebayo . https://www.linkedin.com/in/abdulmalik-adebayo-54a55323a/
-
-Feel free to open an issue or reach out with questions about the design decisions above.
+**Author:** Harbdulmarleyk03 · [GitHub](https://github.com/Harbdulmarleyk03) · [LinkedIn](https://www.linkedin.com/in/abdulmalik-adebayo-54a55323a/)
